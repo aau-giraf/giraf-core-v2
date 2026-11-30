@@ -1,7 +1,6 @@
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-
 using giraf_core_v2.Legacy_2.DTOs;
+
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace giraf_core_v2.Legacy_2;
 

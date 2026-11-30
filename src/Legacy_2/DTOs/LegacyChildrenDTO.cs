@@ -1,4 +1,5 @@
 namespace giraf_core_v2.Legacy_2.DTOs.LegacyChildrenDTO;
+
 using System.ComponentModel.DataAnnotations;
 
 public class LegacyChildrenDTO
