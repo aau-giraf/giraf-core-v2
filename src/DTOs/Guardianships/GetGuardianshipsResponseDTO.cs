@@ -8,4 +8,5 @@ public class GetGuardianshipsResponseDTO
 {
     public required int NonCitizenId { get; set; }
     public required ICollection<int> CitizenIds { get; set; } = [];
+    public required ICollection<Guardianship> Guardianships { get; set; }
 }

@@ -157,9 +157,9 @@ public class OrganizationService(AppDbContext db)
             await _db.SaveChangesAsync();
         }
 
-        // Fetch the new class in the db. 
+        // Fetch the new class in the db.
         // The db makes the class Id on insert, which is required in the response body
-        // It is therefore we insert it in the db, and then fetches that same entry now containing id. 
+        // It is therefore we insert it in the db, and then fetches that same entry now containing id.
         Class newClass = _db.Classes.FirstOrDefault(c => c.Name == createdClass.Name
                 && c.OrganizationId == createdClass.OrganizationId)!;
 
@@ -199,9 +199,9 @@ public class OrganizationService(AppDbContext db)
             await _db.SaveChangesAsync();
         }
 
-        // Fetch the new organization in the db. 
+        // Fetch the new organization in the db.
         // The db makes the organization Id on insert, which is required in the response body
-        // It is therefore we insert it in the db, and then fetches that same entry now containing id. 
+        // It is therefore we insert it in the db, and then fetches that same entry now containing id.
         Organization newOrganization = _db.Organizations.FirstOrDefault(o => o.Name == createdOrganization.Name)!;
 
         if (newOrganization is null)
@@ -230,7 +230,7 @@ public class OrganizationService(AppDbContext db)
             return null;
         }
 
-        // Check if the name specified in the request is already taken, including if the name is not changed it is taken. 
+        // Check if the name specified in the request is already taken, including if the name is not changed it is taken.
         bool nameAlreadyExist = await _db.Organizations.AnyAsync(o => o.Name == updateOrganization.Name);
 
         if (organization!.Id == organizationId && nameAlreadyExist is false && updateOrganization.Name is not null)
@@ -238,7 +238,7 @@ public class OrganizationService(AppDbContext db)
             organization.Name = updateOrganization.Name;
         }
 
-        // Save the updated organization in db. 
+        // Save the updated organization in db.
         await _db.SaveChangesAsync();
 
         // Find the updated organization in db
@@ -278,7 +278,11 @@ public class OrganizationService(AppDbContext db)
     {
         //CASE 1: organization, non-citizen, role each exist seperately. (Assumed to minimize reads, most frequent case)
         bool createdUserRole = false;
-        var userRole = await _db.UserRoles.FindAsync(nonCitizenId, role, organizationId);
+        var userRole = await _db.UserRoles.FirstOrDefaultAsync(r =>
+            r.OrganizationId == organizationId &&
+            r.NonCitizenId == nonCitizenId &&
+            r.Role == role);
+
 
         // 1.A: the EmployeeRole tuple does not exist. Create it
         if (userRole is null)
@@ -298,7 +302,7 @@ public class OrganizationService(AppDbContext db)
             createdUserRole = true;
         }
 
-        // Whether 1.A(created) | 1.B(updated) - Future properties can be set here, before try-cactch block 
+        // Whether 1.A(created) | 1.B(updated) - Future properties can be set here, before try-cactch block
 
         try
         {
