@@ -343,13 +343,13 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         }
 
         // Format guardianship to Request format
-        (int, int) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId);
+        (int, int, GuardianType) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId, guardianship1.GuardianType);
 
         var service = new NonCitizenService(db);
 
         Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
         {
-            CitizenId = citizenNonCitizenTuple.Item1
+            CitizenId = citizenNonCitizenTuple.Item1,
         }));
 
         var deletedGuardianship = await db.Guardianships
@@ -391,9 +391,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen3.User.Id
+            CitizenId = citizen3.User.Id,
+            GuardianType = guardianshipFaker.GuardianType
         });
 
         //----- ASSERT -----\\
@@ -536,9 +537,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen2.User.Id
+            CitizenId = citizen2.User.Id,
+            GuardianType = guardianshipFaker.GuardianType,
         });
 
         //----- ASSERT -----\\

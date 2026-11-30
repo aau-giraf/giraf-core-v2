@@ -87,7 +87,7 @@ public class NonCitizenService(AppDbContext db)
 
     public async Task<bool> DeleteNonCitizenAsync(int nonCitizenId)
     {
-        // Fetch nonCitizen and delete 
+        // Fetch nonCitizen and delete
         if (await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
         {
             var nonCitizen = await _db.NonCitizens
@@ -201,7 +201,10 @@ public class NonCitizenService(AppDbContext db)
              ))
         {
             var employeeRole = await _db.EmployeeRoles
-            .FindAsync(nonCitizenId, nonCitizenEmployeeRole.Role, nonCitizenEmployeeRole.OrganizationId);
+            .FirstOrDefaultAsync(r =>
+                r.NonCitizenId == nonCitizenId &&
+                r.OrganizationId == nonCitizenEmployeeRole.OrganizationId &&
+                r.Role == nonCitizenEmployeeRole.Role);
 
             if (
                 employeeRole!.NonCitizenId == nonCitizenId &&
@@ -304,7 +307,8 @@ public class NonCitizenService(AppDbContext db)
         return new GetGuardianshipsResponseDTO
         {
             CitizenIds = citizens,
-            NonCitizenId = nonCitizen.Id
+            NonCitizenId = nonCitizen.Id,
+            Guardianships = guardianships,
         };
     }
 
@@ -332,7 +336,7 @@ public class NonCitizenService(AppDbContext db)
         return false;
     }
 
-    public async Task<(HttpResponseType, GetGuardianshipsResponseDTO?)> PostGuardianshipAsync(int nonCitizenId, GuardianshipRequestDTO guardianshipRequest)
+    public async Task<(HttpResponseType, GetGuardianshipsResponseDTO?)> PostGuardianshipAsync(int nonCitizenId, PostGuardianshipRequestDTO guardianshipRequest)
     {
 
         // Check nonCitizen exists
@@ -365,7 +369,8 @@ public class NonCitizenService(AppDbContext db)
             CitizenId = guardianshipRequest.CitizenId,
             Citizen = await _db.Citizens.FindAsync(guardianshipRequest.CitizenId),
             GuardianId = nonCitizenId,
-            Guardian = nonCitizen
+            Guardian = nonCitizen,
+            GuardianType = guardianshipRequest.GuardianType,
         };
 
         _db.Guardianships.Add(createdGuardianship);
@@ -386,7 +391,8 @@ public class NonCitizenService(AppDbContext db)
         return (HttpResponseType.Ok, new GetGuardianshipsResponseDTO()
         {
             NonCitizenId = nonCitizen.Id,
-            CitizenIds = citizens
+            CitizenIds = citizens,
+            Guardianships = guardianships,
         });
     }
 

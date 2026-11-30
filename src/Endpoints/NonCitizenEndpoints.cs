@@ -99,7 +99,7 @@ public static class NonCitizenEndpoints
         return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] GuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
+    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
     {
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
         return guardianships.Item1 switch

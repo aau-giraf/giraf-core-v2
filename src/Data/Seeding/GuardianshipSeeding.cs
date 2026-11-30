@@ -22,7 +22,7 @@ public class GuardianshipSeeding : ISeeding
                 CitizenId = citizens[1].Id, Citizen = citizens[1],
                 GuardianId = guardians[1].Id, Guardian = guardians[1],
                 GuardianType = GuardianType.Primary
-                
+
             },
             new()
             {
