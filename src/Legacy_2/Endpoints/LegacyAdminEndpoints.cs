@@ -20,7 +20,7 @@ public static class LegacyAdminEndpoints
         //group.MapGet("/GetAllChildren", ); //mangler fra core
 
         group.MapPut("/UpdateUser/{userId}", UpdateCurrentUser);
-        group.MapPut("/UpdateChild/{childId}", UpdateChild);
+        group.MapPut("/UpdateChild", UpdateChild);
 
         group.MapDelete("/Delete/{nonCitizenId}", DeleteNonCitizen);
     }
