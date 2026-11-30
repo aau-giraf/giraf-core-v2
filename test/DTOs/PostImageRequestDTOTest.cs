@@ -18,7 +18,8 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
             File = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "file", "timmyTurner.png"),
             CitizenId = hasCitizenId ? 1 : null,
             ClassId = hasClassId ? 1 : null,
-            OrganizationId = hasOrganizationId ? 1 : null
+            OrganizationId = hasOrganizationId ? 1 : null,
+            OriginApp = OriginApp.Foodplanner,
         };
         Assert.Empty(imageRequest.Validate(new ValidationContext(imageRequest)));
     }
@@ -37,7 +38,8 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
             File = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "file", "timmyTurner.png"),
             CitizenId = hasCitizenId ? 1 : null,
             ClassId = hasClassId ? 1 : null,
-            OrganizationId = hasOrganizationId ? 1 : null
+            OrganizationId = hasOrganizationId ? 1 : null,
+            OriginApp = OriginApp.Foodplanner,
         };
         Assert.Single(imageRequest.Validate(new ValidationContext(imageRequest)));
     }

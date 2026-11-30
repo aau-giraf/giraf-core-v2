@@ -83,7 +83,8 @@ public class ImageService(AppDbContext db)
             CitizenId = imageRequest.CitizenId,
             ClassId = imageRequest.ClassId,
             OrganizationId = organization!.Id,
-            TicketId = imageRequest.TicketId
+            TicketId = imageRequest.TicketId,
+            OriginApp = imageRequest.OriginApp,
         };
 
         _db.Images.Add(image);
@@ -110,6 +111,7 @@ public class ImageService(AppDbContext db)
             CitizenId = imageRequest.CitizenId,
             ClassId = imageRequest.ClassId,
             OrganizationId = organization!.Id,
+            OriginApp = imageRequest.OriginApp,
         };
 
         _db.Images.Add(image);
@@ -121,7 +123,7 @@ public class ImageService(AppDbContext db)
     // Service for foodplanner/vta to call after they have generated an image using the AI-backend
     public async Task<IsImageDoneResponseDTO> IsImageDoneAsync(string ticketId)
     {
-        // Lookup the image in the db using the TicketId 
+        // Lookup the image in the db using the TicketId
         var image = await _db.Images
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.TicketId == ticketId);

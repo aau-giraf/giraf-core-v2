@@ -18,6 +18,9 @@ public class PostImageRequestDTO : IValidatableObject
     [Required]
     public required IFormFile File { get; set; }
 
+    [Required]
+    public required OriginApp OriginApp { get; set; }
+
     public int? CitizenId { get; set; }
     public int? ClassId { get; set; }
     public int? OrganizationId { get; set; }
