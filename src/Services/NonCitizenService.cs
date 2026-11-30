@@ -87,7 +87,7 @@ public class NonCitizenService(AppDbContext db)
 
     public async Task<bool> DeleteNonCitizenAsync(int nonCitizenId)
     {
-        // Fetch nonCitizen and delete 
+        // Fetch nonCitizen and delete
         if (await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
         {
             var nonCitizen = await _db.NonCitizens
@@ -174,10 +174,10 @@ public class NonCitizenService(AppDbContext db)
 
         var userRoles = await _db.UserRoles.Where(ur => ur.NonCitizenId == nonCitizenId).ToListAsync();
 
-        // Select only the needed from userRole or else it would eagerly fetch FK fields. 
+        // Select only the needed from userRole or else it would eagerly fetch FK fields.
         ICollection<string> roleOrganizationTuples = [];
 
-        foreach (UserRole userRole in userRoles)
+        foreach (EmployeeRole userRole in userRoles)
         {
             var roleString = userRole.Role.ToString();
             var organizationIdText = userRole.OrganizationId.ToString();
@@ -201,7 +201,10 @@ public class NonCitizenService(AppDbContext db)
              ))
         {
             var userRole = await _db.UserRoles
-            .FindAsync(nonCitizenId, nonCitizenUserRole.Role, nonCitizenUserRole.OrganizationId);
+            .FirstOrDefaultAsync(r =>
+                r.NonCitizenId == nonCitizenId &&
+                r.OrganizationId == nonCitizenUserRole.OrganizationId &&
+                r.Role == nonCitizenUserRole.Role);
 
             if (
                 userRole!.NonCitizenId == nonCitizenId &&
@@ -248,7 +251,7 @@ public class NonCitizenService(AppDbContext db)
             return (HttpResponseType.Conflict, null);
         }
 
-        var createdUserRole = new UserRole()
+        var createdUserRole = new EmployeeRole()
         {
             Role = nonCitizenUserRole.Role,
             NonCitizenId = nonCitizen.Id,
@@ -304,7 +307,8 @@ public class NonCitizenService(AppDbContext db)
         return new GetGuardianshipsResponseDTO
         {
             CitizenIds = citizens,
-            NonCitizenId = nonCitizen.Id
+            NonCitizenId = nonCitizen.Id,
+            Guardianships = guardianships,
         };
     }
 
@@ -332,7 +336,7 @@ public class NonCitizenService(AppDbContext db)
         return false;
     }
 
-    public async Task<(HttpResponseType, GetGuardianshipsResponseDTO?)> PostGuardianshipAsync(int nonCitizenId, GuardianshipRequestDTO guardianshipRequest)
+    public async Task<(HttpResponseType, GetGuardianshipsResponseDTO?)> PostGuardianshipAsync(int nonCitizenId, PostGuardianshipRequestDTO guardianshipRequest)
     {
 
         // Check nonCitizen exists
@@ -365,7 +369,8 @@ public class NonCitizenService(AppDbContext db)
             CitizenId = guardianshipRequest.CitizenId,
             Citizen = await _db.Citizens.FindAsync(guardianshipRequest.CitizenId),
             GuardianId = nonCitizenId,
-            Guardian = nonCitizen
+            Guardian = nonCitizen,
+            GuardianType = guardianshipRequest.GuardianType,
         };
 
         _db.Guardianships.Add(createdGuardianship);
@@ -386,7 +391,8 @@ public class NonCitizenService(AppDbContext db)
         return (HttpResponseType.Ok, new GetGuardianshipsResponseDTO()
         {
             NonCitizenId = nonCitizen.Id,
-            CitizenIds = citizens
+            CitizenIds = citizens,
+            Guardianships = guardianships,
         });
     }
 

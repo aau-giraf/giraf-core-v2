@@ -169,8 +169,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var fetchedUserRoles = await service.GetUserRolesAsync(nonCitizen.Id);
 
         //----- ASSERT -----\\
-        Assert.Equal(nonCitizen.Roles.Count, fetchedUserRoles!.RoleOrganizationTuples.Count);
-        foreach (var userRole in nonCitizen.Roles)
+        Assert.Equal(nonCitizen.EmployeeRoles.Count, fetchedUserRoles!.RoleOrganizationTuples.Count);
+        foreach (var userRole in nonCitizen.EmployeeRoles)
         {
             var roleString = userRole.Role.ToString();
             var orgString = userRole.OrganizationId.ToString();
@@ -250,7 +250,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var userRoles = await _userRoleSeeder.SeedManyAsync(db, Seed, 3, urOpt);
 
         // Faker userRole
-        UserRole userRoleFaker = new Faker<UserRole>().UseSeed(Seed)
+        EmployeeRole employeeRoleFaker = new Faker<EmployeeRole>().UseSeed(Seed)
                                     .RuleFor(urf => urf.NonCitizenId, f => nonCitizen.Id)
                                     .RuleFor(urf => urf.Role, f => f.PickRandom<RoleType>())
                                     .RuleFor(urf => urf.OrganizationId, organization3.Id);
@@ -260,16 +260,16 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var fetchedUserRoles = await service.PostUserRoleAsync(nonCitizen.Id, new NonCitizenUserRoleRequestDTO
         {
-            Role = userRoleFaker.Role,
-            OrganizationId = userRoleFaker.OrganizationId
+            Role = employeeRoleFaker.Role,
+            OrganizationId = employeeRoleFaker.OrganizationId
         });
 
         //----- ASSERT -----\\
         Assert.NotNull(fetchedUserRoles.Item2);
         Assert.Equal(3, fetchedUserRoles.Item2!.RoleOrganizationTuples.Count);
 
-        var roleString = userRoleFaker.Role.ToString();
-        var orgString = userRoleFaker.OrganizationId.ToString();
+        var roleString = employeeRoleFaker.Role.ToString();
+        var orgString = employeeRoleFaker.OrganizationId.ToString();
         var roleOrgString = roleString + "|" + orgString;
 
         Assert.Contains(roleOrgString, fetchedUserRoles.Item2.RoleOrganizationTuples);
@@ -343,13 +343,13 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         }
 
         // Format guardianship to Request format
-        (int, int) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId);
+        (int, int, GuardianType) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId, guardianship1.GuardianType);
 
         var service = new NonCitizenService(db);
 
         Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
         {
-            CitizenId = citizenNonCitizenTuple.Item1
+            CitizenId = citizenNonCitizenTuple.Item1,
         }));
 
         var deletedGuardianship = await db.Guardianships
@@ -391,9 +391,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen3.User.Id
+            CitizenId = citizen3.User.Id,
+            GuardianType = guardianshipFaker.GuardianType
         });
 
         //----- ASSERT -----\\
@@ -491,7 +492,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         // No organizations yet -> So new userRole is forced to fail.
 
         // Faker userRole
-        UserRole userRoleFaker = new Faker<UserRole>().UseSeed(Seed)
+        EmployeeRole employeeRoleFaker = new Faker<EmployeeRole>().UseSeed(Seed)
                                     .RuleFor(urf => urf.NonCitizenId, f => nonCitizen.Id)
                                     .RuleFor(urf => urf.Role, f => f.PickRandom<RoleType>())
                                     .RuleFor(urf => urf.OrganizationId, f => f.Random.Int(1, 1000));
@@ -501,8 +502,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var fetchedUserRoles = await service.PostUserRoleAsync(nonCitizen.Id, new NonCitizenUserRoleRequestDTO
         {
-            Role = userRoleFaker.Role,
-            OrganizationId = userRoleFaker.OrganizationId
+            Role = employeeRoleFaker.Role,
+            OrganizationId = employeeRoleFaker.OrganizationId
         });
 
         //----- ASSERT -----\\
@@ -536,9 +537,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen2.User.Id
+            CitizenId = citizen2.User.Id,
+            GuardianType = guardianshipFaker.GuardianType,
         });
 
         //----- ASSERT -----\\

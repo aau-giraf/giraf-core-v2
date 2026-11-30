@@ -15,7 +15,7 @@ public static class NonCitizenEndpoints
         group.MapPost("/", PostNonCitizenAsync);
 
         group.MapGet("/{nonCitizenId}/userRoles", GetUserRolesAsync);
-        // No patch - All fields of UserRoles model are without setters. (Use PostUserRole instead)
+        // No patch - All fields of EmployeeRoles model are without setters. (Use PostUserRole instead)
         group.MapDelete("/{nonCitizenId}/userRoles", DeleteUserRoleAsync);
         group.MapPost("/{nonCitizenId}/userRoles", PostUserRoleAsync);
 
@@ -99,7 +99,7 @@ public static class NonCitizenEndpoints
         return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] GuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
+    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
     {
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
         return guardianships.Item1 switch
