@@ -308,7 +308,7 @@ namespace giraf_core_v2.Migrations
                     b.HasOne("giraf_core_v2.Models.Citizen", "Citizen")
                         .WithMany("Images")
                         .HasForeignKey("CitizenId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("giraf_core_v2.Models.Class", "Class")
                         .WithMany("Images")
