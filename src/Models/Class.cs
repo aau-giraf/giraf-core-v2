@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace giraf_core_v2.Models;
 
 public class Class
@@ -6,6 +8,8 @@ public class Class
     public required string Name { get; set; }
 
     public int OrganizationId { get; init; }
+    
+    [DeleteBehavior(DeleteBehavior.Cascade)]
     public Organization? Organization { get; init; }
 
     //Navigational property for citizens belonging to a class
