@@ -22,7 +22,8 @@ public class Image
     //Optional foreign key to the Citizen the image belongs to
     public int? CitizenId { get; set; }
 
-    [DeleteBehavior(DeleteBehavior.Cascade)]
+    //Block citizen deletion while image metadata rows remain. Not cascaded, as it should be ensured that each file at Path is deleted before metadata.
+    [DeleteBehavior(DeleteBehavior.ClientNoAction)]
     public Citizen? Citizen { get; set; }
 
     public int? ClassId { get; set; }
