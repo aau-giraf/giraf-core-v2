@@ -10,7 +10,7 @@ namespace giraf_core_v2.Auth;
 
 public sealed class TokenProvider()
 {
-    public string Create(User user, string roles)
+    public string Create(User user, IEnumerable<RoleType> roles)
     {
         // Create signing credentials based on the JWT secret using HMAC-SHA256.
         // The signing credentials are used to validate the token on the receivers end.
@@ -23,12 +23,16 @@ public sealed class TokenProvider()
         string[] audiences = audiencesString.Split(",");
 
         // Provide details necessary to generate the JWT.
+        var roleClaims = roles
+            .Distinct()
+            .Select(role => new Claim("role", role.ToString()));
+
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Name, user.FirstName),
-                new Claim("roles", roles)
+                .. roleClaims
             ]),
             Expires = DateTime.UtcNow.AddMilliseconds(double.Parse(Env.Get("JWT_MAX_AGE_MS"))),
             SigningCredentials = credentials,

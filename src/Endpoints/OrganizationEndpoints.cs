@@ -11,27 +11,27 @@ public static class OrganizationEndpoints
     {
         var group = application.MapGroup("/organizations");
 
-        group.MapGet("/", GetOrganizations).RequireAuthorization("SuperAdmin");
+        group.MapGet("/", GetOrganizations).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapGet("/{orgId:int}", GetOrganizationById).RequireAuthorization("SuperAdmin");
+        group.MapGet("/{orgId:int}", GetOrganizationById).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapGet("/{orgId:int}/classes/{classId:int}", GetClassInOrganization).RequireAuthorization("Employee", "Admin", "SuperAdmin");
+        group.MapGet("/{orgId:int}/classes/{classId:int}", GetClassInOrganization).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapGet("/{orgId:int}/classes", GetClassesInOrganization).RequireAuthorization("Employee", "Admin", "SuperAdmin");
+        group.MapGet("/{orgId:int}/classes", GetClassesInOrganization).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPost("/{orgId:int}/classes", CreateClassInOrganization).RequireAuthorization("Admin", "SuperAdmin");
+        group.MapPost("/{orgId:int}/classes", CreateClassInOrganization).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPost("/", CreateOrganization).RequireAuthorization("SuperAdmin");
+        group.MapPost("/", CreateOrganization).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", PutUserRole).RequireAuthorization("Admin", "SuperAdmin");
+        group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", PutUserRole).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPatch("/{orgId:int}", UpdateOrganization).RequireAuthorization("Admin", "SuperAdmin");
+        group.MapPatch("/{orgId:int}", UpdateOrganization).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteUserRole).RequireAuthorization("SuperAdmin");
+        group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteUserRole).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapDelete("/{orgId:int}", DeleteOrganization).RequireAuthorization("SuperAdmin");
+        group.MapDelete("/{orgId:int}", DeleteOrganization).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapDelete("/{orgId:int}/classes/{classId:int}", DeleteClassInOrganization).RequireAuthorization("Admin", "SuperAdmin");
+        group.MapDelete("/{orgId:int}/classes/{classId:int}", DeleteClassInOrganization).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
     }
 

@@ -196,27 +196,22 @@ public class UserService(AppDbContext db)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.Equals(loginRequestDTO.Username.ToLower()));
 
-        string roles = "";
-
-        if (user is NonCitizen)
-        {
-            List<UserRole> userRoles = await _db.UserRoles.Where(r => r.NonCitizenId == user.Id).ToListAsync();
-
-            foreach (UserRole role in userRoles)
-            {
-                roles += role.Role.ToString() + " ";
-            }
-        }
-        else if (user is not Citizen)
-        {
-            throw new Exception("User is neither of type Citizen nor NonCitizen");
-        }
-
         // If user doesn't exist or password is incorrect, return null.
         if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequestDTO.Password, user.Password))
         {
             return null;
         }
+
+        List<RoleType> roles = user switch
+        {
+            NonCitizen => await _db.UserRoles
+                .Where(r => r.NonCitizenId == user.Id)
+                .Select(r => r.Role)
+                .Distinct()
+                .ToListAsync(),
+            Citizen => [],
+            _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
+        };
 
         TokenProvider tokenProvider = new();
 
@@ -225,7 +220,7 @@ public class UserService(AppDbContext db)
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username,
-            Jwt = tokenProvider.Create(user, roles.Trim())
+            Jwt = tokenProvider.Create(user, roles)
         };
     }
 }
