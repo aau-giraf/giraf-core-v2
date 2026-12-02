@@ -8,7 +8,7 @@ public class Class
     public required string Name { get; set; }
 
     public int OrganizationId { get; init; }
-    
+
     [DeleteBehavior(DeleteBehavior.Cascade)]
     public Organization? Organization { get; init; }
 
