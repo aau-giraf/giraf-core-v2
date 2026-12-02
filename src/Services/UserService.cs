@@ -1,5 +1,3 @@
-using giraf_core_v2.Auth;
-
 using Microsoft.EntityFrameworkCore;
 
 public enum UserServiceResult
@@ -43,7 +41,7 @@ public class UserService(AppDbContext db)
         if (user is null)
             return null;
 
-        List<int> organizationIds = user is Citizen 
+        List<int> organizationIds = user is Citizen
             ? await _db.Users.OfType<Citizen>()
                 .Where(c => c.Id == id && c.Class != null)
                 .Select(c => c.Class!.OrganizationId)
