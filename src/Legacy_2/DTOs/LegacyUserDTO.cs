@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 namespace giraf_core_v2.Legacy_2.DTOs.LegacyUserDTO;
+
 using System.Text.Json.Serialization;
 public enum LegacyUserRole
 {
@@ -37,5 +38,3 @@ public class LegacyUserDTO
 
     public bool Archived { get; set; }
 }
-
-

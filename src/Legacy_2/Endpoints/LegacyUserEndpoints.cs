@@ -1,7 +1,6 @@
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-
 using giraf_core_v2.Legacy_2.DTOs.LegacyUserDTO;
+
+using Microsoft.AspNetCore.Http.HttpResults;
 namespace giraf_core_v2.Legacy_2;
 
 
@@ -15,20 +14,6 @@ public static class LegacyUserEndpoints
 
 
         group.MapGet("/GetLoggedIn", GetCurrentUser);
-        //group.MapGet("/GetBearerTest", );
-        //group.MapGet("/EmailExists", );
-        //group.MapGet("/HasPinCode", );
-
-        //group.MapPut("/UpdateLoggedIn", UpdateCurrentUser);
-        //group.MapPut("/UpdatePinCode", );
-        //group.MapPut("/UpdatePassword", );
-
-        //group.MapPost("/Create",);
-        //group.MapPost("/CreateUserChildren",);
-        //group.MapPost("/Login",);
-        //group.MapPost("/LoginChild",);
-        //group.MapPost("/ChekcPinCode",);
-
 
     }
 
