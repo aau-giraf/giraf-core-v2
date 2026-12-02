@@ -295,7 +295,7 @@ namespace giraf_core_v2.Migrations
                     b.HasOne("giraf_core_v2.Models.NonCitizen", "Guardian")
                         .WithMany("Guardianships")
                         .HasForeignKey("GuardianId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Citizen");
@@ -307,16 +307,18 @@ namespace giraf_core_v2.Migrations
                 {
                     b.HasOne("giraf_core_v2.Models.Citizen", "Citizen")
                         .WithMany("Images")
-                        .HasForeignKey("CitizenId");
+                        .HasForeignKey("CitizenId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("giraf_core_v2.Models.Class", "Class")
                         .WithMany("Images")
-                        .HasForeignKey("ClassId");
+                        .HasForeignKey("ClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("giraf_core_v2.Models.Organization", "Organization")
                         .WithMany("Images")
                         .HasForeignKey("OrganizationId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Citizen");
@@ -331,7 +333,7 @@ namespace giraf_core_v2.Migrations
                     b.HasOne("giraf_core_v2.Models.Class", "Class")
                         .WithMany("Citizens")
                         .HasForeignKey("ClassId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("giraf_core_v2.Models.User", null)
