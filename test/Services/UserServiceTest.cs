@@ -1,53 +1,49 @@
 using Microsoft.IdentityModel.JsonWebTokens;
 
-using Xunit.Abstractions;
+namespace giraf_core_v2.Tests.Services;
 
-public class UserServiceTest : TestBase
+public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 {
-    public UserServiceTest(ITestOutputHelper output) : base(output) { }
-
-    // used to offset seed for different results.
-    private readonly int SEED_OFFSET = 123;
+    private readonly UserSeeder _userSeeder = new();
 
     // TODO: add sanitization tests, once sanitization has been made.
     [Fact]
-    public async Task UpdateCurrentUserAsync_UpdatesTheUser()
+    public async Task UpdateCurrentUser_UserExists_UpdatesUser()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
 
-        var user = SeededUser.User;
+        var user = seededUser.User;
 
         // save origianl data, because user cannot be a constant entity.
-        int ogId = user.Id;
+        int originalUserId = user.Id;
         string ogFirstname = user.FirstName;
         string ogLastname = user.LastName;
         string ogUsername = user.Username;
 
-        // generate a different firstname with another seed
-        User faker = new Faker<NonCitizen>().UseSeed(Seed + SEED_OFFSET)
-                                    .RuleFor(u => u.FirstName, f => f.Name.FirstName());
+        // generate a different user with another name.
+        var otherUser = _userSeeder.Create(Seed);
 
 
         var service = new UserService(db);
 
         user = await service.UpdateCurrentUserAsync(
             user.Id,
-            new UpdateUserDTO
+            new UpdateUserRequestDTO
             {
-                FirstName = faker.FirstName
+                FirstName = otherUser.User.FirstName
             });
 
-        Assert.Equal(ogId, user!.Id);
-        Assert.Equal(faker.FirstName, user!.FirstName);
+        Assert.Equal(originalUserId, user!.Id);
+        Assert.Equal(otherUser.User.FirstName, user!.FirstName);
         Assert.Equal(ogLastname, user!.LastName);
         Assert.Equal(ogUsername, user!.Username);
 
     }
 
     [Fact]
-    public async Task UpdateCurrentUserAsync_DoesNotUpdateNonExistingUser()
+    public async Task UpdateCurrentUser_UserDoesNotExist_ReturnsNull()
     {
         await using var db = CreateDbContext();
 
@@ -58,7 +54,7 @@ public class UserServiceTest : TestBase
 
         var user = await service.UpdateCurrentUserAsync(
             id,
-            new UpdateUserDTO
+            new UpdateUserRequestDTO
             {
                 FirstName = ":)"
             });
@@ -68,22 +64,22 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateCurrentUserAsync_UpdatesEntireUser()
+    public async Task UpdateCurrentUser_AllFieldsProvided_UpdatesAllFields()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
 
-        var user = SeededUser.User;
+        var user = seededUser.User;
 
         // save origianl data, because user cannot be a constant entity.
-        int ogId = user.Id;
+        int originalUserId = user.Id;
         string ogFirstname = user.FirstName;
         string ogLastname = user.LastName;
         string ogUsername = user.Username;
 
         // generate different user with another seed
-        User faker = new Faker<NonCitizen>().UseSeed(Seed + SEED_OFFSET)
+        User faker = new Faker<NonCitizen>().UseSeed(Seed)
                                     .RuleFor(u => u.FirstName, f => f.Name.FirstName())
                                     .RuleFor(u => u.LastName, f => f.Name.LastName())
                                     .RuleFor(u => u.Username, f => f.Internet.UserName());
@@ -93,14 +89,14 @@ public class UserServiceTest : TestBase
 
         user = await service.UpdateCurrentUserAsync(
             user.Id,
-            new UpdateUserDTO
+            new UpdateUserRequestDTO
             {
                 FirstName = faker.FirstName,
                 LastName = faker.LastName,
                 Username = faker.Username,
             });
 
-        Assert.Equal(ogId, user!.Id);
+        Assert.Equal(originalUserId, user!.Id);
         Assert.Equal(faker.FirstName, user!.FirstName);
         Assert.Equal(faker.LastName, user!.LastName);
         Assert.Equal(faker.Username, user!.Username);
@@ -108,13 +104,13 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateCurrentUserAsync_UpdatesCorrectUser()
+    public async Task UpdateCurrentUser_MultipleUsersExist_UpdatesRequestedUser()
     {
         await using var db = CreateDbContext();
 
-        var SeededUsers = await UserSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = SeededUsers[0].User;
-        var user2 = SeededUsers[1].User;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user1 = seededUsers[0].User;
+        var user2 = seededUsers[1].User;
 
         Assert.NotNull(user1);
         Assert.NotNull(user2);
@@ -125,7 +121,7 @@ public class UserServiceTest : TestBase
 
         user1 = await service.UpdateCurrentUserAsync(
             user1.Id,
-            new UpdateUserDTO
+            new UpdateUserRequestDTO
             {
                 Username = newUsername
             });
@@ -136,18 +132,12 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task DeleteCurrentUserAsync_AdminDeletesUser()
+    public async Task DeleteCurrentUser_UserExists_DeletesUser()
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedManyAsync(db, Seed, 2);
-        var admin = seededUser[0].User;
-        var user = seededUser[1].User;
-
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: admin.Id, role: RoleType.Admin);
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user.Id, role: RoleType.Employee);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var user = seededUser.User;
 
         var service = new UserService(db);
 
@@ -158,14 +148,13 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task DeleteCurrentUserAsync_AdminDeletesCorrectUser()
+    public async Task DeleteCurrentUser_MultipleUsersExist_DeletesRequestedUser()
     {
         await using var db = CreateDbContext();
 
-        var seededUsers = await UserSeeder.SeedManyAsync(db, Seed, 3);
-        var admin = seededUsers[0].User;
-        var user1 = seededUsers[1].User;
-        var user2 = seededUsers[2].User;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user1 = seededUsers[0].User;
+        var user2 = seededUsers[1].User;
 
         var organization = await OrganizationSeeder.SeedAsync(db, Seed);
 
@@ -185,7 +174,7 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task DeleteCurrentUserAsync_CannotDeleteNonExistingUser()
+    public async Task DeleteCurrentUser_UserDoesNotExist_ReturnsFalse()
     {
         await using var db = CreateDbContext();
 
@@ -205,7 +194,7 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetCurrentUserAsync_CannotGetNonExistingUser()
+    public async Task GetCurrentUser_UserDoesNotExist_ReturnsNull()
     {
         await using var db = CreateDbContext();
 
@@ -219,12 +208,12 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetCurrentUserAsync_GetsCurrentUser()
+    public async Task GetCurrentUser_UserExists_ReturnsUser()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
-        var user = SeededUser.User;
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var user = seededUser.User;
 
         var service = new UserService(db);
 
@@ -238,13 +227,13 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetCurrentUserAsync_GetsCorrectUser()
+    public async Task GetCurrentUser_MultipleUsersExist_ReturnsRequestedUser()
     {
         await using var db = CreateDbContext();
 
-        var SeededUsers = await UserSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = SeededUsers[0].User;
-        var user2 = SeededUsers[1].User;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user1 = seededUsers[0].User;
+        var user2 = seededUsers[1].User;
 
         Assert.NotNull(user1);
         Assert.NotNull(user2);
@@ -259,25 +248,25 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateUserPasswordAsync_DoesNothingOnNonExistingId()
+    public async Task UpdateUserPassword_UserDoesNotExist_ReturnsNotFound()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
-        var user = SeededUser.User;
-        var password = SeededUser.PlainPassword;
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var user = seededUser.User;
+        var password = seededUser.PlainPassword;
 
         Assert.NotNull(user);
 
         // create a non-exsting id
-        int nonId = user.Id + 2;
+        int missingUserId = user.Id + 2;
         string newPassword = "HestePeter2*2=4";
 
         var service = new UserService(db);
 
         int result = await service.UpdateUserPasswordAsync(
-            nonId,
-            new UpdatePasswordDTO
+            missingUserId,
+            new UpdatePasswordRequestDTO
             {
                 OldPassword = password,
                 NewPassword = newPassword
@@ -291,13 +280,12 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateUserPasswordAsync_DoesNothingOnWrongPassword()
+    public async Task UpdateUserPassword_PasswordIsWrong_ReturnsUnauthorized()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
-        var user = SeededUser.User;
-        var password = SeededUser.PlainPassword;
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var user = seededUser.User;
 
         Assert.NotNull(user);
 
@@ -306,7 +294,7 @@ public class UserServiceTest : TestBase
 
         int result = await service.UpdateUserPasswordAsync(
             user.Id,
-            new UpdatePasswordDTO
+            new UpdatePasswordRequestDTO
             {
                 OldPassword = "CorrectPasswordByHestePeter",
                 NewPassword = newPassword
@@ -320,13 +308,13 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateUserPasswordAsync_UpdatesPassword()
+    public async Task UpdateUserPassword_PasswordIsCorrect_UpdatesPassword()
     {
         await using var db = CreateDbContext();
 
-        var SeededUser = await UserSeeder.SeedAsync(db, Seed);
-        var user = SeededUser.User;
-        var password = SeededUser.PlainPassword;
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var user = seededUser.User;
+        var password = seededUser.PlainPassword;
 
         Assert.NotNull(user);
 
@@ -335,7 +323,7 @@ public class UserServiceTest : TestBase
 
         int result = await service.UpdateUserPasswordAsync(
             user.Id,
-            new UpdatePasswordDTO
+            new UpdatePasswordRequestDTO
             {
                 OldPassword = password,
                 NewPassword = newPassword
@@ -350,14 +338,14 @@ public class UserServiceTest : TestBase
     }
 
     [Fact]
-    public async Task UpdateUserPasswordAsync_UpdatesCorrectUser()
+    public async Task UpdateUserPassword_MultipleUsersExist_UpdatesRequestedUser()
     {
         await using var db = CreateDbContext();
 
-        var SeededUsers = await UserSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = SeededUsers[0].User;
-        var user2 = SeededUsers[1].User;
-        var password = SeededUsers[0].PlainPassword;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user1 = seededUsers[0].User;
+        var user2 = seededUsers[1].User;
+        var password = seededUsers[0].PlainPassword;
 
         Assert.NotNull(user1);
         Assert.NotNull(user2);
@@ -367,7 +355,7 @@ public class UserServiceTest : TestBase
 
         int result = await service.UpdateUserPasswordAsync(
             user1.Id,
-            new UpdatePasswordDTO
+            new UpdatePasswordRequestDTO
             {
                 OldPassword = password,
                 NewPassword = newPassword
@@ -381,18 +369,18 @@ public class UserServiceTest : TestBase
 
     // Virker ikke
     [Fact]
-    public async Task Login_ReturnsExpectedDTOWithCorrectCredentials()
+    public async Task Login_CredentialsAreCorrect_ReturnsLoginResponse()
     {
         await using var db = CreateDbContext();
 
-        var userInformation = await UserSeeder.SeedAsync(db, Seed);
+        var userInformation = await _userSeeder.SeedAsync(db, Seed);
 
         Assert.NotNull(userInformation.User);
         Assert.NotNull(userInformation.PlainPassword);
 
         var service = new UserService(db);
 
-        LoginResponseDTO? result = await service.Login(
+        LoginResponseDTO? result = await service.LoginAsync(
             new LoginRequestDTO
             {
                 Username = userInformation.User.Username,
@@ -408,15 +396,15 @@ public class UserServiceTest : TestBase
 
     // Virker ikke
     [Fact]
-    public async Task Login_ReturnsNullWithIncorrectPassword()
+    public async Task Login_PasswordIsIncorrect_ReturnsNull()
     {
         await using var db = CreateDbContext();
 
-        var userInformation = await UserSeeder.SeedAsync(db, Seed);
+        var userInformation = await _userSeeder.SeedAsync(db, Seed);
 
         var service = new UserService(db);
 
-        LoginResponseDTO? result = await service.Login(
+        LoginResponseDTO? result = await service.LoginAsync(
             new LoginRequestDTO
             {
                 Username = userInformation.User.Username,
@@ -428,15 +416,15 @@ public class UserServiceTest : TestBase
 
     // Virker ikke
     [Fact]
-    public async Task Login_ReturnsNullWithIncorrectUsername()
+    public async Task Login_UsernameIsIncorrect_ReturnsNull()
     {
         await using var db = CreateDbContext();
 
-        var userInformation = await UserSeeder.SeedAsync(db, Seed);
+        var userInformation = await _userSeeder.SeedAsync(db, Seed);
 
         var service = new UserService(db);
 
-        LoginResponseDTO? result = await service.Login(
+        LoginResponseDTO? result = await service.LoginAsync(
             new LoginRequestDTO
             {
                 Username = userInformation.User.Username + "wrong-name",
@@ -448,15 +436,15 @@ public class UserServiceTest : TestBase
 
     // Virker ikke
     [Fact]
-    public async Task Login_CorrectCredentialsReturnsValidJwt()
+    public async Task Login_CredentialsAreCorrect_ReturnsValidJwt()
     {
         await using var db = CreateDbContext();
 
-        var userInformation = await UserSeeder.SeedAsync(db, Seed);
+        var userInformation = await _userSeeder.SeedAsync(db, Seed);
 
         var service = new UserService(db);
 
-        LoginResponseDTO? result = await service.Login(
+        LoginResponseDTO? result = await service.LoginAsync(
             new LoginRequestDTO
             {
                 Username = userInformation.User.Username,

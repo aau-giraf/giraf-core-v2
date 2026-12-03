@@ -1,26 +1,29 @@
-using Xunit.Abstractions;
+namespace giraf_core_v2.Tests.Services;
 
-public class ImageServiceTest : TestBase
+public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 {
-    public ImageServiceTest(ITestOutputHelper output) : base(output) { }
+    private readonly ImageSeeder _imageSeeder = new();
+    private readonly UserSeeder _userSeeder = new();
+    private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly ClassSeeder _classSeeder = new();
 
     [Fact]
-    public async Task GetAllImagesAsync_ReturnsAllImages()
+    public async Task GetAllImages_ImagesExist_ReturnsAllImages()
     {
         await using var db = CreateDbContext();
-        var seededImages = await ImageSeeder.SeedManyAsync(db, Seed, 3);
-        var expectedIds = seededImages.Select(s => s.Image.Id).OrderBy(id => id).ToList();
+        var images = await _imageSeeder.SeedManyAsync(db, Seed, 3);
+        var expectedIds = images.Select(s => s.Id).OrderBy(id => id).ToList();
 
         var service = new ImageService(db);
 
         var result = await service.GetAllImagesAsync();
 
         Assert.Equal(3, result.Count);
-        Assert.Equal(expectedIds, result.Select(i => i.Id).OrderBy(id => id).ToList());
+        Assert.Equal(expectedIds, result.Select(i => i.Id).OrderBy(id => id));
     }
 
     [Fact]
-    public async Task GetAllImagesAsync_ReturnsEmptyList_WhenNoImages()
+    public async Task GetAllImages_NoImagesExist_ReturnsEmptyList()
     {
         await using var db = CreateDbContext();
         var service = new ImageService(db);
@@ -32,13 +35,11 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetIDInImagesAsync_ReturnsImage_WhenImageExists()
+    public async Task GetImageById_ImageExists_ReturnsImage()
     {
         await using var db = CreateDbContext();
 
-        var seededImage = await ImageSeeder.SeedAsync(db, Seed);
-
-        var image = seededImage.Image;
+        var image = await _imageSeeder.SeedAsync(db, Seed);
 
         var service = new ImageService(db);
 
@@ -48,7 +49,7 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetIDInImagesAsync_ReturnsNull_IfNotExist()
+    public async Task GetImageById_ImageDoesNotExist_ReturnsNull()
     {
         await using var db = CreateDbContext();
 
@@ -63,25 +64,30 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetImagesByCitizenIdAsync_returnsTheListOfImages()
+    public async Task GetImagesByCitizenId_CitizenHasImages_ReturnsImages()
     {
         await using var db = CreateDbContext();
-        var citizen = await CitizenSeeder.SeedAsync(db, seed: 1);
-        var seededImages = await ImageSeeder.SeededManyForCitizenImagesAsync(db, seed: Seed, count: 3, citizen.Id);
+        var citizen = await _userSeeder.SeedAsync(db, Seed);
+        List<ImageOptions> options = [
+            new(ClassId: null, CitizenId: citizen.User.Id),
+            new(ClassId: null, CitizenId: citizen.User.Id),
+            new(ClassId: null, CitizenId: citizen.User.Id)
+        ];
+        var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, options);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen.Id);
+        var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
 
         Assert.NotNull(result);
         Assert.Equal(3, result!.Count);
         Assert.Equal(
-            seededImages.Select(x => x.Image.Id).OrderBy(id => id),
+            images.Select(x => x.Id).OrderBy(id => id),
             result.Select(i => i.Id).OrderBy(id => id)
         );
     }
 
     [Fact]
-    public async Task GetImagesByCitizenIdAsync_UserNotFound_ReturnsNull()
+    public async Task GetImagesByCitizenId_CitizenDoesNotExist_ReturnsNull()
     {
         await using var db = CreateDbContext();
         var service = new ImageService(db);
@@ -92,46 +98,58 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task GetImagesByCitizenIdAsync_ReturnsOnlyImagesRelatedToCitizen()
+    public async Task GetImagesByCitizenId_MultipleCitizensExist_ReturnsRelatedImages()
     {
         await using var db = CreateDbContext();
-        var citizen1 = await CitizenSeeder.SeedAsync(db, seed: Seed + 1);
-        var citizen2 = await CitizenSeeder.SeedAsync(db, seed: Seed + 2);
-        var seededImages = await ImageSeeder.SeededManyForCitizenImagesAsync(db, seed: 1, count: 3, citizen1.Id);
-        var irrelevantImages = await ImageSeeder.SeededManyForCitizenImagesAsync(db, seed: 1, count: 3, citizen2.Id);
+        var citizens = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var citizen1 = citizens[0];
+        var citizen2 = citizens[1];
+
+        List<ImageOptions> opt1 = [
+            new(ClassId: null, CitizenId: citizen1.User.Id),
+            new(ClassId: null, CitizenId: citizen1.User.Id),
+            new(ClassId: null, CitizenId: citizen1.User.Id)
+        ];
+
+        List<ImageOptions> opt2 = [
+            new(ClassId: null, CitizenId: citizen2.User.Id),
+            new(ClassId: null, CitizenId: citizen2.User.Id),
+            new(ClassId: null, CitizenId: citizen2.User.Id)
+        ];
+
+        var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
+        var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen1.Id);
+        var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
 
         Assert.NotNull(result);
         Assert.Equal(3, result!.Count);
         Assert.Equal(
-            seededImages.Select(x => x.Image.Id).OrderBy(id => id),
+            seededImages.Select(x => x.Id).OrderBy(id => id),
             result.Select(i => i.Id).OrderBy(id => id)
         );
     }
 
     [Fact]
-    public async Task GetImagesByCitizenIdAsync_UserFound_HasNoImages()
+    public async Task GetImagesByCitizenId_CitizenHasNoImages_ReturnsEmptyList()
     {
         await using var db = CreateDbContext();
-        var citizen = await CitizenSeeder.SeedAsync(db, seed: Seed);
-        var seeded = await ImageSeeder.SeededManyForCitizenImagesAsync(db, seed: Seed, 0, citizen.Id);
+        var citizen = await _userSeeder.SeedAsync(db, seed: Seed);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen.Id);
+        var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
 
         Assert.NotNull(result);
         Assert.Empty(result);
     }
 
     [Fact]
-    public async Task DeleteImageAsync_DeleteImage()
+    public async Task DeleteImage_ImageExists_DeletesImage()
     {
         await using var db = CreateDbContext();
 
-        var seededImage = await ImageSeeder.SeedAsync(db, Seed);
-        var image = seededImage.Image;
+        var image = await _imageSeeder.SeedAsync(db, Seed);
         var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(dir);
         try
@@ -152,13 +170,13 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task DeleteImageAsync_DeletesRightImage()
+    public async Task DeleteImage_MultipleImagesExist_DeletesRequestedImage()
     {
         await using var db = CreateDbContext();
 
-        var seededImages = await ImageSeeder.SeedManyAsync(db, Seed, 2);
-        var image1 = seededImages[0].Image;
-        var image2 = seededImages[1].Image;
+        var images = await _imageSeeder.SeedManyAsync(db, Seed, 2);
+        var image1 = images[0];
+        var image2 = images[1];
 
         var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(dir);
@@ -189,7 +207,7 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task DeleteImageAsync_ReturnsFalseIfIdDontExists()
+    public async Task DeleteImage_ImageDoesNotExist_ReturnsFalse()
     {
         await using var db = CreateDbContext();
         var service = new ImageService(db);
@@ -202,17 +220,17 @@ public class ImageServiceTest : TestBase
 
 
     [Fact]
-    public async Task PostImageAsync_PostImage()
+    public async Task CreateImages_OrganizationIdIsSet_CreatesImage()
     {
         await using var db = CreateDbContext();
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-        var request = ImageSeeder.CreateRequestBody(Seed, organizationId: organization.Id, classId: null, citizenId: null);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
         var service = new ImageService(db);
         var created = await service.CreateImagesAsync(request);
         try
         {
             Assert.NotNull(created);
-            Assert.Equal(request.Name, created!.Name);
+            Assert.Equal(request.TitleEn, created!.TitleEn);
             Assert.Equal(request.OrganizationId, created.OrganizationId);
             Assert.Equal(request.CitizenId, created.CitizenId);
             Assert.Equal(request.ClassId, created.ClassId);
@@ -232,11 +250,11 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task PostImageAsync_PostsTheRightImage()
+    public async Task CreateImages_OrganizationIdIsSet_StoresRequestedImage()
     {
         await using var db = CreateDbContext();
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-        var request = ImageSeeder.CreateRequestBody(Seed, organizationId: organization.Id, classId: null, citizenId: null);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
         var service = new ImageService(db);
         var created = await service.CreateImagesAsync(request);
         try
@@ -245,7 +263,7 @@ public class ImageServiceTest : TestBase
             var allImages = await db.Images.ToListAsync();
             var stored = Assert.Single(allImages);
             Assert.Equal(created!.Id, stored.Id);
-            Assert.Equal(request.Name, stored.Name);
+            Assert.Equal(request.TitleEn, stored.TitleEn);
             Assert.Equal(request.OrganizationId, stored.OrganizationId);
             Assert.Equal(request.CitizenId, stored.CitizenId);
             Assert.Equal(request.ClassId, stored.ClassId);
@@ -264,23 +282,23 @@ public class ImageServiceTest : TestBase
 
 
     [Fact]
-    public async Task FindOrganizationAsync_requestKnowingCitizenId()
+    public async Task CreateImages_CitizenIdIsSet_UsesCitizenOrganization()
     {
         await using var db = CreateDbContext();
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-        var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-        var citizen = await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
-        var request = ImageSeeder.CreateRequestBody(Seed, organizationId: null, classId: null, citizenId: citizen.Id);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+        var citizen = await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id));
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, ClassId: null, CitizenId: citizen.User.Id));
 
         var service = new ImageService(db);
         var created = await service.CreateImagesAsync(request);
         try
         {
             Assert.NotNull(created);
-            Assert.Equal(request.Name, created!.Name);
-            Assert.Equal(citizen.Id, created.CitizenId);
+            Assert.Equal(request.TitleEn, created!.TitleEn);
+            Assert.Equal(citizen.User.Id, created.CitizenId);
             Assert.Null(created.ClassId);
-            Assert.Equal(class_.Id, created.OrganizationId);
+            Assert.Equal(schoolClass.Id, created.OrganizationId);
             Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
             Assert.True(File.Exists(created.Path));
 
@@ -288,8 +306,8 @@ public class ImageServiceTest : TestBase
             Assert.NotNull(stored);
             Assert.Equal(created.Path, stored!.Path);
             Assert.Null(stored.ClassId);
-            Assert.Equal(citizen.Id, stored.CitizenId);
-            Assert.Equal(class_.OrganizationId, stored.OrganizationId);
+            Assert.Equal(citizen.User.Id, stored.CitizenId);
+            Assert.Equal(schoolClass.OrganizationId, stored.OrganizationId);
         }
         finally
         {
@@ -301,21 +319,60 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task PostImageAsync_requestKnowingClassId()
+    public async Task FindOrganizationAsync_PicksOrganizationOfRequestedCitizen_WhenSeveralCitizensExist()
     {
         await using var db = CreateDbContext();
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-        var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-        var request = ImageSeeder.CreateRequestBody(Seed, organizationId: null, citizenId: null, classId: class_.Id);
+
+        // Two citizens, each in their own class and organization
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
+        var classes = await _classSeeder.SeedManyAsync(db, Seed, 2,
+        [
+            new(OrganizationId: organizations[0].Id),
+            new(OrganizationId: organizations[1].Id),
+        ]);
+        var citizens = await _userSeeder.SeedManyAsync(db, Seed, 2,
+        [
+            new(ClassId: classes[0].Id),
+            new(ClassId: classes[1].Id),
+        ]);
+
+        // The image belongs to the second citizen, so "the first citizen in the table" would be wrong
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, ClassId: null, CitizenId: citizens[1].User.Id));
 
         var service = new ImageService(db);
         var created = await service.CreateImagesAsync(request);
         try
         {
             Assert.NotNull(created);
-            Assert.Equal(request.Name, created!.Name);
+            Assert.Equal(citizens[1].User.Id, created!.CitizenId);
+            Assert.Equal(organizations[1].Id, created.OrganizationId);
+            Assert.NotEqual(organizations[0].Id, created.OrganizationId);
+        }
+        finally
+        {
+            if (created?.Path is not null && File.Exists(created.Path))
+            {
+                File.Delete(created.Path);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CreateImages_ClassIdIsSet_CreatesImage()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, CitizenId: null, ClassId: schoolClass.Id));
+
+        var service = new ImageService(db);
+        var created = await service.CreateImagesAsync(request);
+        try
+        {
+            Assert.NotNull(created);
+            Assert.Equal(request.TitleEn, created!.TitleEn);
             Assert.Null(created.CitizenId);
-            Assert.Equal(class_.Id, created.ClassId);
+            Assert.Equal(schoolClass.Id, created.ClassId);
             Assert.Equal(organization.Id, created.OrganizationId);
             Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
             Assert.True(File.Exists(created.Path));
@@ -323,7 +380,7 @@ public class ImageServiceTest : TestBase
             var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
             Assert.NotNull(stored);
             Assert.Equal(created.Path, stored!.Path);
-            Assert.Equal(class_.Id, stored.ClassId);
+            Assert.Equal(schoolClass.Id, stored.ClassId);
             Assert.Null(stored.CitizenId);
             Assert.Equal(organization.Id, stored.OrganizationId);
         }
@@ -337,11 +394,11 @@ public class ImageServiceTest : TestBase
     }
 
     [Fact]
-    public async Task MultipleServiceComponentsTest()
+    public async Task CreateImages_ImageIsCreated_CanBeReadAndDeleted()
     {
         await using var db = CreateDbContext();
-        var organization = OrganizationSeeder.SeedAsync(db, Seed);
-        var request = ImageSeeder.CreateRequestBody(Seed, organizationId: organization.Id, classId: null, citizenId: null);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
         var service = new ImageService(db);
         string? path = null;
 
@@ -358,7 +415,7 @@ public class ImageServiceTest : TestBase
             var fetched = await service.GetImageByIdAsync(created.Id);
             Assert.NotNull(fetched);
             Assert.Equal(created.Id, fetched.Id);
-            Assert.Equal(request.Name, fetched.Name);
+            Assert.Equal(request.TitleEn, fetched.TitleEn);
             Assert.Equal(request.OrganizationId, fetched.OrganizationId);
             Assert.Equal(request.CitizenId, fetched.CitizenId);
             Assert.Equal(request.ClassId, fetched.ClassId);
@@ -382,5 +439,37 @@ public class ImageServiceTest : TestBase
                 File.Delete(path);
             }
         }
+    }
+
+    [Fact]
+    public async Task PostIsImageDone_ReturnsTicketId_WhenImageWithTicketExists()
+    {
+        // Arrange data
+        await using var db = CreateDbContext();
+        var image = await _imageSeeder.SeedAsync(db, Seed);
+        var service = new ImageService(db);
+
+        // Act - lookup the seeded image.ticketId to retrieve it from the database
+        var result = await service.IsImageDoneAsync(image.TicketId!);
+        db.ChangeTracker.Clear();
+
+        Assert.NotNull(result);
+        Assert.Equal(image.TicketId, result!.TicketId);
+        Assert.Equal(image.TitleEn, result.TitleEn);
+    }
+
+    [Fact]
+    public async Task PostIsImageDone_ReturnsPending_WhenImageWithTicketDoesNotExist()
+    {
+        // Arrange
+        await using var db = CreateDbContext();
+        await _imageSeeder.SeedAsync(db, Seed);
+        var service = new ImageService(db);
+
+        // Act
+        var result = await service.IsImageDoneAsync(Guid.NewGuid().ToString());
+
+        // Assert that the image status is pending due to no response from the AI backend
+        Assert.Equal(ImageStatus.Pending, result.Status);
     }
 }

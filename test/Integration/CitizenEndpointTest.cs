@@ -1,30 +1,32 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 
-using Xunit.Abstractions;
-
 namespace giraf_core_v2.Tests.Integration;
 
 public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper output) : TestBase(output), IClassFixture<GirafApiFactory>
 {
+    private readonly UserSeeder _userSeeder = new();
+    private readonly ClassSeeder _classSeeder = new();
+    private readonly OrganizationSeeder _organizationSeeder = new();
+
     [Fact]
-    public async Task GetCitizenById_ReturnsCorrectResult()
+    public async Task GetCitizen_CitizenExists_ReturnsOk()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id, Type: UserType.Citizen));
         });
         var client = factory.CreateClient();
-        var response = await client.GetAsync($"/citizens/{seededCitizen.Id}");
+        var response = await client.GetAsync($"/citizens/{seededCitizen.User.Id}");
 
         try
         {
             response.EnsureSuccessStatusCode();
-            var citizen = await response.Content.ReadFromJsonAsync<GetCitizenDTO>();
+            var citizen = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizen);
-            Assert.Equal(seededCitizen.Id, citizen.UserId);
+            Assert.Equal(seededCitizen.User.Id, citizen.UserId);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
         finally
@@ -34,16 +36,16 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task GetCitizenById_ReturnsNotFound()
+    public async Task GetCitizen_CitizenDoesNotExist_ReturnsNotFound()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
         });
         var client = factory.CreateClient();
-        var response = await client.GetAsync($"/citizens/{seededCitizen.Id + 1}");
+        var response = await client.GetAsync($"/citizens/{seededCitizen.User.Id + 1}");
 
         try
         {
@@ -56,15 +58,15 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task CreateCitizen_ReturnsCreatedCitizen()
+    public async Task CreateCitizen_RequestIsValid_ReturnsCreatedCitizen()
     {
         var seededClass = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            return await ClassSeeder.SeedAsync(db, Seed, organization.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            return await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
         });
 
-        CreateCitizenDTO requestBody = new Faker<CreateCitizenDTO>().UseSeed(Seed)
+        CreateCitizenRequestDTO requestBody = new Faker<CreateCitizenRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => f.Person.FirstName)
             .RuleFor(u => u.LastName, f => f.Person.LastName)
             .RuleFor(u => u.ClassId, seededClass.Id)
@@ -79,7 +81,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         try
         {
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            var citizen = await response.Content.ReadFromJsonAsync<GetCitizenDTO>();
+            var citizen = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizen);
             Assert.Equal(requestBody.FirstName, citizen.FirstName);
             Assert.Equal(requestBody.LastName, citizen.LastName);
@@ -93,15 +95,15 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task CreateCitizen_ReturnsBadRequest()
+    public async Task CreateCitizen_RequestIsInvalid_ReturnsBadRequest()
     {
         var seededClass = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            return await ClassSeeder.SeedAsync(db, Seed, organization.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            return await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
         });
 
-        CreateCitizenDTO requestBody = new Faker<CreateCitizenDTO>().UseSeed(Seed)
+        CreateCitizenRequestDTO requestBody = new Faker<CreateCitizenRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => f.Person.FirstName)
             .RuleFor(u => u.LastName, f => f.Person.LastName)
             .RuleFor(u => u.ClassId, seededClass.Id + 1)
@@ -140,34 +142,35 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     [InlineData(false, false, true, false)]
     [InlineData(false, false, false, true)]
     [InlineData(false, false, false, false)]
-    public async Task UpdateCitizen_ReturnsCreatedCitizen(bool isFirstNameChanged, bool isLastNameChanged, bool isClassChanged, bool isUsernameChanged)
+    public async Task UpdateCitizen_CitizenExists_ReturnsOk(bool isFirstNameChanged, bool isLastNameChanged, bool isClassChanged, bool isUsernameChanged)
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
         });
+        var citizen = Assert.IsType<Citizen>(seededCitizen.User);
 
-        UpdateCitizenDTO requestBody = new Faker<UpdateCitizenDTO>().UseSeed(Seed)
+        UpdateCitizenRequestDTO requestBody = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => isFirstNameChanged ? f.Person.FirstName : null)
             .RuleFor(u => u.LastName, f => isLastNameChanged ? f.Person.LastName : null)
-            .RuleFor(u => u.ClassId, isClassChanged ? seededCitizen.Id : null)
+            .RuleFor(u => u.ClassId, isClassChanged ? citizen.Id : null)
             .RuleFor(u => u.Username, f => isUsernameChanged ? f.Person.UserName : null);
 
         var client = factory.CreateClient();
 
-        var response = await client.PatchAsJsonAsync($"/citizens/{seededCitizen.Id}", requestBody);
+        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.Id}", requestBody);
 
         try
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var citizen = await response.Content.ReadFromJsonAsync<GetCitizenDTO>();
-            Assert.NotNull(citizen);
-            Assert.Equal(isFirstNameChanged ? requestBody.FirstName : seededCitizen.FirstName, citizen.FirstName);
-            Assert.Equal(isLastNameChanged ? requestBody.LastName : seededCitizen.LastName, citizen.LastName);
-            Assert.Equal(isClassChanged ? requestBody.ClassId : seededCitizen.ClassId, citizen.ClassId);
-            Assert.Equal(isUsernameChanged ? requestBody.Username : seededCitizen.Username, citizen.Username);
+            var citizenJson = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
+            Assert.NotNull(citizenJson);
+            Assert.Equal(isFirstNameChanged ? requestBody.FirstName : citizen.FirstName, citizenJson.FirstName);
+            Assert.Equal(isLastNameChanged ? requestBody.LastName : citizen.LastName, citizenJson.LastName);
+            Assert.Equal(isClassChanged ? requestBody.ClassId : citizen.ClassId, citizenJson.ClassId);
+            Assert.Equal(isUsernameChanged ? requestBody.Username : citizen.Username, citizenJson.Username);
         }
         finally
         {
@@ -176,18 +179,18 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task UpdateCitizen_ReturnsBadRequest()
+    public async Task UpdateCitizen_RequestIsNull_ReturnsBadRequest()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
         });
 
         var client = factory.CreateClient();
 
-        var response = await client.PatchAsync($"/citizens/{seededCitizen.Id}", null);
+        var response = await client.PatchAsync($"/citizens/{seededCitizen.User.Id}", null);
 
         try
         {
@@ -201,25 +204,25 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
 
 
     [Fact]
-    public async Task UpdateCitizen_ReturnsUserNotFound()
+    public async Task UpdateCitizen_CitizenDoesNotExist_ReturnsNotFound()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id));
         });
-
+        var citizen = Assert.IsType<Citizen>(seededCitizen.User);
         var client = factory.CreateClient();
 
 
-        UpdateCitizenDTO updateCitizenDTO = new Faker<UpdateCitizenDTO>().UseSeed(Seed)
+        UpdateCitizenRequestDTO updateCitizen = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => f.Person.FirstName)
             .RuleFor(u => u.LastName, f => f.Person.LastName)
-            .RuleFor(u => u.ClassId, seededCitizen.Id)
+            .RuleFor(u => u.ClassId, citizen.Id)
             .RuleFor(u => u.Username, f => f.Person.UserName);
 
-        var response = await client.PatchAsJsonAsync($"/citizens/{seededCitizen.Id + 1}", updateCitizenDTO);
+        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.Id + 1}", updateCitizen);
 
         try
         {
@@ -232,16 +235,16 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task DeleteCitizen_ReturnsCorrectResult()
+    public async Task DeleteCitizen_CitizenExists_ReturnsNoContent()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
         });
         var client = factory.CreateClient();
-        var response = await client.DeleteAsync($"/citizens/{seededCitizen.Id}");
+        var response = await client.DeleteAsync($"/citizens/{seededCitizen.User.Id}");
 
         response.EnsureSuccessStatusCode();
         try
@@ -256,16 +259,16 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
 
 
     [Fact]
-    public async Task DeleteCitizen_ReturnsNotFound()
+    public async Task DeleteCitizen_CitizenDoesNotExist_ReturnsNotFound()
     {
         var seededCitizen = await factory.ArrangeAsync(async db =>
         {
-            var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-            var class_ = await ClassSeeder.SeedAsync(db, Seed, organization.Id);
-            return await CitizenSeeder.SeedAsync(db, Seed, class_.Id);
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
         });
         var client = factory.CreateClient();
-        var response = await client.DeleteAsync($"/citizens/{seededCitizen.Id + 1}");
+        var response = await client.DeleteAsync($"/citizens/{seededCitizen.User.Id + 1}");
 
         try
         {

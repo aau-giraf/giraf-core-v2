@@ -195,7 +195,7 @@ public class UserService(AppDbContext db)
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.Equals(loginRequestDTO.Username.ToLower()));
 
         // If user doesn't exist or password is incorrect, return null.
-        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequestDTO.Password, user.Password))
+        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.Password))
         {
             return null;
         }

@@ -1,11 +1,15 @@
+// Options for creating org, if not supplied a random name is generated.
+namespace giraf_core_v2.Tests.Seeders;
 
-public static class OrganizationSeeder
+internal record OrganizationOptions(string OrganizationName = "");
+
+internal class OrganizationSeeder : Seeder<Organization, OrganizationOptions>
 {
 
     // Create a random organization and add it to mock database.
-    public static async Task<Organization> SeedAsync(AppDbContext db, int seed)
+    public override async Task<Organization> SeedAsync(AppDbContext db, int seed, OrganizationOptions? options = null)
     {
-        var organization = Create(seed);
+        var organization = Create(seed, options);
 
         db.Organizations.Add(organization);
         await db.SaveChangesAsync();
@@ -14,9 +18,9 @@ public static class OrganizationSeeder
     }
 
     // Create x random organizations and add them to mock database.
-    public static async Task<List<Organization>> SeedManyAsync(AppDbContext db, int seed, int count)
+    public override async Task<List<Organization>> SeedManyAsync(AppDbContext db, int seed, int count, List<OrganizationOptions>? options = null)
     {
-        var organizations = CreateManyFakers(seed, count);
+        var organizations = CreateMany(seed, count, options);
 
         db.Organizations.AddRange(organizations);
         await db.SaveChangesAsync();
@@ -24,23 +28,11 @@ public static class OrganizationSeeder
         return organizations;
     }
 
-    // Generate a random organization.
-    private static Organization Create(int seed)
-    {
-        return CreateFaker(seed).Generate();
-    }
-
-    // Create x random organizations.
-    private static List<Organization> CreateManyFakers(int seed, int count)
-    {
-        return CreateFaker(seed).Generate(count);
-    }
-
     // Create a random test organization using bogus.
-    private static Faker<Organization> CreateFaker(int seed)
+    public override Faker<Organization> CreateFaker(int seed, OrganizationOptions? options = null)
     {
         return new Faker<Organization>()
             .UseSeed(seed)
-            .RuleFor(o => o.Name, f => f.Name.FirstName());
+            .RuleFor(o => o.Name, f => options is not null && !String.IsNullOrEmpty(options.OrganizationName) ? options.OrganizationName : f.Company.CompanyName());
     }
 }
