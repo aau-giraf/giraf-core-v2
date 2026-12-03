@@ -119,7 +119,7 @@ public class OrganizationService(AppDbContext db)
 
         _db.Classes.Add(newClass);
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(); // Try/catch, org kan være slettet siden tjekket i starten
 
         return (OrganizationServiceResult.Success, new ClassResponseDTO
         {
@@ -149,10 +149,10 @@ public class OrganizationService(AppDbContext db)
 
     public async Task<(OrganizationServiceResult, UserRoleResponseDTO?)> AddRoleToUserAsync(int organizationId, int nonCitizenId, RoleType role)
     {
-        // TODO: Ensure role exists if/when roles are moved to their own table instead of relying on enums.
+        // TODO: Husk Abtins nye rolle ting.
 
         // Ensure target user exists.
-        if (!await _db.Users.AnyAsync(u => u.Id == nonCitizenId))
+        if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
         {
             return (OrganizationServiceResult.UserNotFound, null);
         }
@@ -200,7 +200,7 @@ public class OrganizationService(AppDbContext db)
 
         organization.Name = updateOrganizationDto.Name.ToLower();
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(); // TODO: try/catch da org kunne være slettet
 
         return (OrganizationServiceResult.Success, new OrganizationResponseDTO
         {
@@ -212,7 +212,7 @@ public class OrganizationService(AppDbContext db)
     public async Task<OrganizationServiceResult> DeleteUserRoleAsync(int organizationId, int nonCitizenId, RoleType role)
     {
         // Ensure that the target user exists.
-        if (!await _db.Users.AnyAsync(u => u.Id == nonCitizenId))
+        if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
         {
             return OrganizationServiceResult.UserNotFound;
         }
@@ -235,7 +235,7 @@ public class OrganizationService(AppDbContext db)
         }
 
         _db.UserRoles.Remove(userRole);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(); // TODO: try/catch, user og org kunne være slettet
 
         return OrganizationServiceResult.Success;
     }
