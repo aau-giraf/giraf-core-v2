@@ -10,17 +10,17 @@ public static class LegacyClassEndpoints
     {
         var group = app.MapGroup("/legacy/foodplanner/api/Classrooms");
 
-        group.MapPost("/Create/{className}", CreateClassInOrganization);
+        group.MapPost("/Create/{ClassroomName}", CreateClassInOrganization);
         group.MapGet("/GetAll", GetAllClassrooms);
         group.MapDelete("/Delete/{classId}", DeleteClassInOrganization);
 
     }
 
-    private static async Task<Results<Ok<ResponseCreateClassDTO>, NotFound>> CreateClassInOrganization(OrganizationService organizationservice, string className)
+    private static async Task<Results<Created<int>, BadRequest>> CreateClassInOrganization(OrganizationService organizationservice, string ClassroomName)
     {
-        var requestCreateClass = new RequestCreateClassDTO { Name = className }; //Service vil geren have specifikke klasser så vil skal ændre dem hvis der skal ske noget andet 
+        var requestCreateClass = new RequestCreateClassDTO { Name = ClassroomName };
         var createdClass = await organizationservice.CreateClassInOrganizationAsync(requestCreateClass, 1); //org ID is 1, because it will always be Egebakken
-        return createdClass == null ? TypedResults.NotFound() : TypedResults.Ok(createdClass);
+        return createdClass == null ? TypedResults.BadRequest() : TypedResults.Created("", 1); // empty uri on success
     }
 
     private static async Task<List<ClassroomResponseDTO>> GetAllClassrooms(OrganizationService organizationService)
