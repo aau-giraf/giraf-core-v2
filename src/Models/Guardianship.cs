@@ -8,9 +8,13 @@ namespace giraf_core_v2.Models;
 public class Guardianship
 {
     public required int CitizenId { get; init; }
+
+    [DeleteBehavior(DeleteBehavior.Cascade)]
     public Citizen? Citizen { get; init; }
 
     public required int GuardianId { get; init; }
+
+    [DeleteBehavior(DeleteBehavior.NoAction)]
     public NonCitizen? Guardian { get; init; }
 
     public required GuardianType GuardianType { get; init; }
