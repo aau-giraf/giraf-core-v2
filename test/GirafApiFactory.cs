@@ -32,6 +32,7 @@ public class GirafApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await using var db = new AppDbContext(options);
 
         MigrationChecks.EnsureNewestDesignerMatchesSnapshot(db);
+        await MigrationChecks.ApplyMigrationsOneByOneAsync(db);
     }
 
     // xUnit calls this after the last test in the class: stop and delete the container.

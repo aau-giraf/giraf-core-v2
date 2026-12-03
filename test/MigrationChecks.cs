@@ -30,6 +30,26 @@ public static class MigrationChecks
         }
     }
 
+    // Applies the migrations one at a time, so a failure names the migration that broke
+    // instead of crashing app startup in every test.
+    public static async Task ApplyMigrationsOneByOneAsync(AppDbContext db)
+    {
+        var migrator = db.GetService<IMigrator>();
+
+        foreach (var migrationId in db.Database.GetMigrations())
+        {
+            try
+            {
+                await migrator.MigrateAsync(migrationId);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(
+                    $"Migration '{migrationId}' failed to apply: {ex.Message}", ex);
+            }
+        }
+    }
+
     // EF prepares a model this way before comparing it (see Migrator.HasPendingModelChanges).
     private static IRelationalModel ToRelationalModel(AppDbContext db, IModel model)
         => db.GetService<IModelRuntimeInitializer>().Initialize(model).GetRelationalModel();
