@@ -1,3 +1,4 @@
+using giraf_core_v2.Legacy_2.DTOs.LegacyChildrenDTO;
 using giraf_core_v2.Legacy_2.DTOs.LegacyUserDTO;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -11,7 +12,7 @@ public static class LegacyChildrenEndpoints
     {
         var group = app.MapGroup("legacy/foodplanner/api/Children");
         //group.MapGet("/GetAllChldrenClasses", ); //Kræver teacher authorization
-        //group.MapGet("/GetChildrenByParentToken", );
+        group.MapGet("/GetChildrenByParentToken", GetChildrenByParentToken);
         //group.MapGet("/GetChildFromChildId/{id}", ); //Kræver teacher authorization
         //group.MapGet("/GetParentsByChildId/{childId}", ); //Ligger på "blockedEndpoint"-branch //Mangler endpoint fra Core //FP skal lige finde ud af hvad der skal retuneres
         //group.MapGet("/GetTeachersByChildId/{childId}", ); //Kræver teacher authorization
@@ -30,7 +31,33 @@ public static class LegacyChildrenEndpoints
         return success ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-     private static async Task<Results<BadRequest, NotFound, NoContent, UnauthorizedHttpResult>> AddParentToChild(NonCitizenService nonCitizenService, int citizenId, int nonCitizenId)
+    // STUB (not final): ignores the Authorization header and always returns the children of a hardcoded parent.
+    // Anyone can call it and see that parent's children, so it must not reach a deployment with real data.
+    // TODO: read the parent ID from a validated token once the legacy endpoints have authentication.
+    private static async Task<Ok<List<LegacyChildrenDTO>>> GetChildrenByParentToken(NonCitizenService nonCitizenService, CitizenService citizenService)
+    {
+        const int parentId = 3; // STUB: Sofie in the dev seed
+
+        var guardianships = await nonCitizenService.GetGuardianshipsAsync(parentId);
+        List<LegacyChildrenDTO> children = [];
+        foreach (int citizenId in guardianships?.CitizenIds ?? [])
+        {
+            var citizen = await citizenService.GetCitizenAsync(citizenId);
+            if (citizen is null) continue;
+
+            children.Add(new LegacyChildrenDTO
+            {
+                ChildId = citizen.UserId,
+                FirstName = citizen.FirstName ?? "",
+                LastName = citizen.LastName ?? "",
+                ParentId = parentId,
+                ClassId = citizen.ClassId
+            });
+        }
+        return TypedResults.Ok(children);
+    }
+
+    private static async Task<Results<BadRequest, NotFound, NoContent, UnauthorizedHttpResult>> AddParentToChild(NonCitizenService nonCitizenService, int citizenId, int nonCitizenId)
     {
         var nonCitizen = await nonCitizenService.GetNonCitizenByIdAsync(nonCitizenId);
         var roles = await nonCitizenService.GetUserRolesAsync(nonCitizenId);
