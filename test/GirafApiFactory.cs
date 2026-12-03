@@ -20,8 +20,19 @@ public class GirafApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:defaultConnection", _db.GetConnectionString());
     }
 
-    // xUnit calls this before the first test in the class: start the container.
-    public Task InitializeAsync() => _db.StartAsync();
+    // xUnit calls this before the first test in the class: start the container, then check the migrations.
+    // If a check throws, every test in the class fails with its message, before any test runs.
+    public async Task InitializeAsync()
+    {
+        await _db.StartAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(_db.GetConnectionString())
+            .Options;
+        await using var db = new AppDbContext(options);
+
+        MigrationChecks.EnsureNewestDesignerMatchesSnapshot(db);
+    }
 
     // xUnit calls this after the last test in the class: stop and delete the container.
     public new Task DisposeAsync() => _db.DisposeAsync().AsTask();
