@@ -9,7 +9,10 @@ public class ImageResponseDTO
     public required int ImageId { get; set; }
 
     [Length(3, 255)]
-    public required string Title { get; set; }
+    public required string TitleDa { get; set; }
+
+    [Length(3, 255)]
+    public required string TitleEn { get; set; }
 
     public required string Base64File { get; set; }
 }
