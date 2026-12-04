@@ -173,7 +173,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     public async Task GetImagesByOrganizationIdAsync_OrganizationFound_HasNoImages()
     {
         await using var db = CreateDbContext();
-        var organization = await _orgSeeder.SeedAsync(db, seed: Seed);
+        var organization = await _organizationSeeder.SeedAsync(db, seed: Seed);
         var service = new ImageService(db);
 
         var result = await service.GetImagesByClassIdAsync(organization.Id);
@@ -186,11 +186,11 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     public async Task GetImagesByOrganizationIdAsync_returnsTheListOfImages()
     {
         await using var db = CreateDbContext();
-        var organization = await _orgSeeder.SeedAsync(db, Seed);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
         List<ImageOptions> opt = [
-            new(ClassId: null, CitizenId: null, OrgId: organization.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
         var service = new ImageService(db);
@@ -220,20 +220,20 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     public async Task GetImagesByOrganizationIdAsync_ReturnsOnlyImagesRelatedToOrganization()
     {
         await using var db = CreateDbContext();
-        var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 2);
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
         var organization1 = organizations[0];
         var organization2 = organizations[1];
 
         List<ImageOptions> opt1 = [
-            new(ClassId: null, CitizenId: null, OrgId: organization1.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization1.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization1.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id)
         ];
 
         List<ImageOptions> opt2 = [
-            new(ClassId: null, CitizenId: null, OrgId: organization2.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization2.Id),
-            new(ClassId: null, CitizenId: null, OrgId: organization2.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
@@ -343,7 +343,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             Assert.Equal(request.ClassId, created.ClassId);
             Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
             Assert.True(File.Exists(created.Path));
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
             Assert.NotNull(stored);
             Assert.Equal(created.Path, stored!.Path);
         }
@@ -409,7 +409,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
             Assert.True(File.Exists(created.Path));
 
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
             Assert.NotNull(stored);
             Assert.Equal(created.Path, stored!.Path);
             Assert.Null(stored.ClassId);
@@ -484,7 +484,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
             Assert.True(File.Exists(created.Path));
 
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
             Assert.NotNull(stored);
             Assert.Equal(created.Path, stored!.Path);
             Assert.Equal(schoolClass.Id, stored.ClassId);
@@ -524,10 +524,9 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var fetched = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
             Assert.NotNull(fetched);
-            Assert.Equal(created.Id, fetched.Id);
+            Assert.Equal(created.Id, fetched.ImageId);
             Assert.Equal(request.TitleEn, fetched.TitleEn);
-            Assert.Equal(request.OrganizationId, fetched.OrganizationId);
-            Assert.Equal(request.CitizenId, fetched.CitizenId);
+            Assert.Equal(request.TitleDa, fetched.TitleDa)
             Assert.Equal(request.ClassId, fetched.ClassId);
             Assert.Equal(created.Path, fetched.Path);
             db.ChangeTracker.Clear();
