@@ -22,7 +22,8 @@ public class ImageService(AppDbContext db)
             imagesDTO.Add(new ImageResponseDTO
             {
                 ImageId = image.Id,
-                Title = image.Name,
+                TitleDa = image.TitleDa,
+                TitleEn = image.TitleEn,
                 Base64File = Convert.ToBase64String(File.ReadAllBytes(image.Path))
             });
         }
@@ -141,7 +142,7 @@ public class ImageService(AppDbContext db)
         }
     }
 
-    public async Task<Image?> CreateGeneratedImagesAsync(PostGeneratedImageRequestDTO imageRequest)
+    public async Task<CreateImageResponseDTO?> CreateGeneratedImagesAsync(PostGeneratedImageRequestDTO imageRequest)
     {
         var stringPath = await StoreImageAsync(imageRequest.File);
 
@@ -171,8 +172,9 @@ public class ImageService(AppDbContext db)
         return image is null ? null : new CreateImageResponseDTO
         {
             ImageId = image.Id,
-            Title = image.Name,
-            File = Results.File(Path.GetFullPath(Path.Combine("images", image.Name))),
+            TitleDa = image.TitleDa,
+            TitleEn = image.TitleEn,
+            Base64File = Convert.ToBase64String(File.ReadAllBytes(image.Path)),
             OrganizationId = image.OrganizationId,
             CitizenId = image.CitizenId ?? null,
             ClassId = image.ClassId ?? null,
