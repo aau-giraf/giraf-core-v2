@@ -1,20 +1,22 @@
+namespace giraf_core_v2.Tests.Services;
+
 public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 {
     private readonly UserSeeder _userSeeder = new();
-    private readonly OrganizationSeeder _orgSeeder = new();
-    private readonly UserRoleSeeder _userRoleSeeder = new();
+    private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
     private readonly GuardianshipSeeder _guardianshipSeeder = new();
 
     // ---------- /nonCitizens ---------- \\
 
     [Fact]
-    public async Task GetNonCitizenById_GetsCorrectNonCitizenId()
+    public async Task GetNonCitizenById_NonCitizenExists_ReturnsNonCitizen()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        UserOptions opt = new(Type: UserType.NonCitizen);
-        var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, opt);
+        UserOptions options = new(Type: UserType.NonCitizen);
+        var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, options);
         var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User); ;
 
         var service = new NonCitizenService(db);
@@ -24,7 +26,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
 
-        Assert.Equal(nonCitizen.Id, fetchedNonCitizen!.Id);
+        Assert.Equal(nonCitizen.Id, fetchedNonCitizen!.NonCitizenId);
         Assert.Equal(nonCitizen.FirstName, fetchedNonCitizen!.FirstName);
         Assert.Equal(nonCitizen.LastName, fetchedNonCitizen!.LastName);
         Assert.Equal(nonCitizen.Username, fetchedNonCitizen!.Username);
@@ -33,13 +35,13 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
 
     [Fact]
-    public async Task PatchNonCitizen_PatchesCorrectNonCitizen()
+    public async Task PatchNonCitizen_NonCitizenExists_UpdatesNonCitizen()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        List<UserOptions> opt = [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)];
-        var seededNonCitizens = await _userSeeder.SeedManyAsync(db, Seed, 2, opt);
+        List<UserOptions> options = [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)];
+        var seededNonCitizens = await _userSeeder.SeedManyAsync(db, Seed, 2, options);
 
         var nonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[0].User);
         var ogPassword = seededNonCitizens[0].PlainPassword;
@@ -54,7 +56,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var fetchedNonCitizen = await service.PatchNonCitizenAsync(
             nonCitizen.Id,
-            new RequestPatchNonCitizenDTO
+            new PatchNonCitizenRequestDTO
             {
                 FirstName = differentNonCitizen.FirstName,
                 LastName = differentNonCitizen.LastName,
@@ -66,7 +68,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
         Assert.NotNull(fetchedNonCitizen.Item2);
-        Assert.Equal(nonCitizen.Id, fetchedNonCitizen.Item2!.Id);
+        Assert.Equal(nonCitizen.Id, fetchedNonCitizen.Item2!.NonCitizenId);
         Assert.Equal(differentNonCitizen.FirstName, fetchedNonCitizen.Item2.FirstName);
         Assert.Equal(differentNonCitizen.LastName, fetchedNonCitizen.Item2.LastName);
         Assert.Equal(differentNonCitizen.Username, fetchedNonCitizen.Item2.Username);
@@ -79,12 +81,12 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
 
     [Fact]
-    public async Task DeleteNonCitizen_DeletesCorrectNonCitizen()
+    public async Task DeleteNonCitizen_NonCitizenExists_DeletesNonCitizen()
     {
         await using var db = CreateDbContext();
 
-        List<UserOptions> opt = [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)];
-        var nonCitizensSeeder = await _userSeeder.SeedManyAsync(db, Seed, 2, opt);
+        List<UserOptions> options = [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)];
+        var nonCitizensSeeder = await _userSeeder.SeedManyAsync(db, Seed, 2, options);
         var nonCitizen1 = Assert.IsType<NonCitizen>(nonCitizensSeeder[0].User);
         var nonCitizen2 = Assert.IsType<NonCitizen>(nonCitizensSeeder[1].User);
 
@@ -108,7 +110,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task PostNonCitizen_PostsCorrectNonCitizen()
+    public async Task PostNonCitizen_EmailIsUnique_CreatesNonCitizen()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -125,7 +127,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ACT -----\\
         var fetchedNonCitizen = await service.PostNonCitizenAsync(
-            new RequestPostNonCitizenDTO
+            new PostNonCitizenRequestDTO
             {
                 FirstName = nonCitizenFaker.FirstName,
                 LastName = nonCitizenFaker.LastName,
@@ -142,43 +144,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Equal(nonCitizenFaker.Email, fetchedNonCitizen!.Item2!.Email);
     }
 
-    // ---------- /userRoles ---------- \\
+    // ---------- /employeeRoles ---------- \\
 
     [Fact]
-    public async Task GetUserRoles_GetsCorrectUserRoles()
-    {
-        //----- ARRANGE -----\\
-        await using var db = CreateDbContext();
-
-        UserOptions userOpt = new(Type: UserType.NonCitizen);
-        var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, userOpt);
-        var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User);
-
-        var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        List<UserRoleOptions> urOpt = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id)];
-        var userRoles = await _userRoleSeeder.SeedManyAsync(db, Seed, 2, urOpt);
-
-        var service = new NonCitizenService(db);
-
-        //----- ACT -----\\
-        var fetchedUserRoles = await service.GetUserRolesAsync(nonCitizen.Id);
-
-        //----- ASSERT -----\\
-        Assert.Equal(nonCitizen.Roles.Count, fetchedUserRoles!.RoleOrganizationTuples.Count);
-        foreach (var userRole in nonCitizen.Roles)
-        {
-            var roleString = userRole.Role.ToString();
-            var orgString = userRole.OrganizationId.ToString();
-            var roleOrgString = roleString + "|" + orgString;
-            Assert.Contains(roleOrgString, fetchedUserRoles.RoleOrganizationTuples);
-        }
-    }
-
-    [Fact]
-    public async Task DeleteUserRole_DeletesCorrectUserRole()
+    public async Task GetEmployeeRoles_NonCitizenExists_ReturnsEmployeeRoles()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -187,50 +156,83 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, userOptions);
         var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User);
 
-        var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 3);
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
+        var organization1 = organizations[0];
+        var organization2 = organizations[1];
+
+        List<EmployeeRoleOptions> employeeRoleOptions = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id)];
+        var employeeRoles = await _employeeRoleSeeder.SeedManyAsync(db, Seed, 2, employeeRoleOptions);
+
+        var service = new NonCitizenService(db);
+
+        //----- ACT -----\\
+        var fetchedEmployeeRoles = await service.GetEmployeeRolesAsync(nonCitizen.Id);
+
+        //----- ASSERT -----\\
+        Assert.Equal(nonCitizen.EmployeeRoles.Count, fetchedEmployeeRoles!.RoleOrganizationTuples.Count);
+        foreach (var employeeRole in nonCitizen.EmployeeRoles)
+        {
+            var roleString = employeeRole.Role.ToString();
+            var orgString = employeeRole.OrganizationId.ToString();
+            var roleOrganizationString = roleString + "|" + orgString;
+            Assert.Contains(roleOrganizationString, fetchedEmployeeRoles.RoleOrganizationTuples);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteEmployeeRole_EmployeeRoleExists_DeletesEmployeeRole()
+    {
+        //----- ARRANGE -----\\
+        await using var db = CreateDbContext();
+
+        UserOptions userOptions = new(Type: UserType.NonCitizen);
+        var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, userOptions);
+        var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User);
+
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 3);
         var organization1 = organizations[0];
         var organization2 = organizations[1];
         var organization3 = organizations[2];
 
-        List<UserRoleOptions> urOpt = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id), new(organization3.Id, nonCitizen.Id)];
-        var userRoles = await _userRoleSeeder.SeedManyAsync(db, Seed, 3, urOpt);
-        var userRole1 = userRoles[0];
-        var userRole2 = userRoles[1];
-        var userRole3 = userRoles[2];
+        List<EmployeeRoleOptions> employeeRoleOptions = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id), new(organization3.Id, nonCitizen.Id)];
+        var employeeRoles = await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3, employeeRoleOptions);
+        var employeeRole1 = employeeRoles[0];
+        var employeeRole2 = employeeRoles[1];
+        var employeeRole3 = employeeRoles[2];
 
-        List<(RoleType, int)> ogUserRoles = [];
+        List<(RoleType, int)> originalEmployeeRoles = [];
 
-        foreach (var userRole in userRoles)
+        foreach (var employeeRole in employeeRoles)
         {
-            ogUserRoles.Add((userRole.Role, userRole.OrganizationId));
+            originalEmployeeRoles.Add((employeeRole.Role, employeeRole.OrganizationId));
         }
 
         var service = new NonCitizenService(db);
 
-        Assert.True(await service.DeleteUserRoleAsync(nonCitizen.Id, new RequestNonCitizenUserRoleDTO
+        Assert.True(await service.DeleteEmployeeRoleAsync(nonCitizen.Id, new NonCitizenEmployeeRoleRequestDTO
         {
-            Role = userRole1.Role,
-            OrganizationId = userRole1.OrganizationId
+            Role = employeeRole1.Role,
+            OrganizationId = employeeRole1.OrganizationId
         }));
 
-        var deletedUserRole = await db.UserRoles
-            .SingleOrDefaultAsync(ur => ur.NonCitizenId == nonCitizen.Id && ur.Role == userRole1.Role && ur.OrganizationId == userRole1.OrganizationId);
+        var deletedEmployeeRole = await db.EmployeeRoles
+            .SingleOrDefaultAsync(employeeRole => employeeRole.NonCitizenId == nonCitizen.Id && employeeRole.Role == employeeRole1.Role && employeeRole.OrganizationId == employeeRole1.OrganizationId);
 
-        Assert.Null(deletedUserRole);
+        Assert.Null(deletedEmployeeRole);
 
-        // Make sure the other userRoles was not accidentally deleted
-        var remainingUserRoles = await db.UserRoles.ToListAsync();
-        Assert.Equal(2, remainingUserRoles.Count);
-        Assert.NotNull(remainingUserRoles);
-        foreach (var remainingUserRole in remainingUserRoles)
+        // Make sure the other employeeRoles was not accidentally deleted
+        var remainingEmployeeRoles = await db.EmployeeRoles.ToListAsync();
+        Assert.Equal(2, remainingEmployeeRoles.Count);
+        Assert.NotNull(remainingEmployeeRoles);
+        foreach (var remainingEmployeeRole in remainingEmployeeRoles)
         {
-            Assert.Contains((remainingUserRole.Role, remainingUserRole.OrganizationId), ogUserRoles);
+            Assert.Contains((remainingEmployeeRole.Role, remainingEmployeeRole.OrganizationId), originalEmployeeRoles);
         }
     }
 
 
     [Fact]
-    public async Task PostUserRole_PostsCorrectUserRole()
+    public async Task PostEmployeeRole_EmployeeRoleDoesNotExist_CreatesEmployeeRole()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -239,16 +241,16 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, uOpt);
         var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User);
 
-        var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 3);
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 3);
         var organization1 = organizations[0];
         var organization2 = organizations[1];
         var organization3 = organizations[2];
 
-        List<UserRoleOptions> urOpt = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id)];
-        var userRoles = await _userRoleSeeder.SeedManyAsync(db, Seed, 3, urOpt);
+        List<EmployeeRoleOptions> employeeRoleOptions = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id)];
+        var employeeRoles = await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3, employeeRoleOptions);
 
-        // Faker userRole
-        UserRole userRoleFaker = new Faker<UserRole>().UseSeed(Seed)
+        // Faker employeeRole
+        EmployeeRole employeeRoleFaker = new Faker<EmployeeRole>().UseSeed(Seed)
                                     .RuleFor(urf => urf.NonCitizenId, f => nonCitizen.Id)
                                     .RuleFor(urf => urf.Role, f => f.PickRandom<RoleType>())
                                     .RuleFor(urf => urf.OrganizationId, organization3.Id);
@@ -256,34 +258,34 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedUserRoles = await service.PostUserRoleAsync(nonCitizen.Id, new RequestNonCitizenUserRoleDTO
+        var fetchedEmployeeRoles = await service.PostEmployeeRoleAsync(nonCitizen.Id, new NonCitizenEmployeeRoleRequestDTO
         {
-            Role = userRoleFaker.Role,
-            OrganizationId = userRoleFaker.OrganizationId
+            Role = employeeRoleFaker.Role,
+            OrganizationId = employeeRoleFaker.OrganizationId
         });
 
         //----- ASSERT -----\\
-        Assert.NotNull(fetchedUserRoles.Item2);
-        Assert.Equal(3, fetchedUserRoles.Item2!.RoleOrganizationTuples.Count);
+        Assert.NotNull(fetchedEmployeeRoles.Item2);
+        Assert.Equal(3, fetchedEmployeeRoles.Item2!.RoleOrganizationTuples.Count);
 
-        var roleString = userRoleFaker.Role.ToString();
-        var orgString = userRoleFaker.OrganizationId.ToString();
-        var roleOrgString = roleString + "|" + orgString;
+        var roleString = employeeRoleFaker.Role.ToString();
+        var orgString = employeeRoleFaker.OrganizationId.ToString();
+        var roleOrganizationString = roleString + "|" + orgString;
 
-        Assert.Contains(roleOrgString, fetchedUserRoles.Item2.RoleOrganizationTuples);
-        foreach (var userRole in userRoles)
+        Assert.Contains(roleOrganizationString, fetchedEmployeeRoles.Item2.RoleOrganizationTuples);
+        foreach (var employeeRole in employeeRoles)
         {
-            var roleString1 = userRole.Role.ToString();
-            var orgString1 = userRole.OrganizationId.ToString();
-            var roleOrgString1 = roleString + "|" + orgString;
-            Assert.Contains(roleOrgString1, fetchedUserRoles.Item2.RoleOrganizationTuples);
+            var roleString1 = employeeRole.Role.ToString();
+            var orgString1 = employeeRole.OrganizationId.ToString();
+            var roleOrganizationString1 = roleString + "|" + orgString;
+            Assert.Contains(roleOrganizationString1, fetchedEmployeeRoles.Item2.RoleOrganizationTuples);
         }
     }
 
     // ---------- /guardianships ---------- \\
 
     [Fact]
-    public async Task GetGuardianships_GetsCorrectguardianships()
+    public async Task GetGuardianships_NonCitizenExists_ReturnsGuardianships()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -314,7 +316,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task DeleteGuardianship_DeletesCorrectGuardianship()
+    public async Task DeleteGuardianship_GuardianshipExists_DeletesGuardianship()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -327,8 +329,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen3 = await _userSeeder.SeedAsync(db, Seed);
 
 
-        List<GuardianshipOptions> opt = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id), new(citizen3.User.Id, nonCitizen.Id)];
-        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 3, opt);
+        List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id), new(citizen3.User.Id, nonCitizen.Id)];
+        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 3, options);
         var guardianship1 = guardianships[0];
         var guardianship2 = guardianships[1];
         var guardianship3 = guardianships[2];
@@ -341,13 +343,13 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         }
 
         // Format guardianship to Request format
-        (int, int) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId);
+        (int, int, GuardianType) citizenNonCitizenTuple = (guardianship1.CitizenId, guardianship1.GuardianId, guardianship1.GuardianType);
 
         var service = new NonCitizenService(db);
 
-        Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, new RequestGuardianshipDTO
+        Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
         {
-            CitizenId = citizenNonCitizenTuple.Item1
+            CitizenId = citizenNonCitizenTuple.Item1,
         }));
 
         var deletedGuardianship = await db.Guardianships
@@ -355,7 +357,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.Null(deletedGuardianship);
 
-        // Make sure the other userRoles was not accidentally deleted
+        // Make sure the other employeeRoles was not accidentally deleted
         var remainingGuardianships = await db.Guardianships.ToListAsync();
         Assert.Equal(2, remainingGuardianships.Count);
         Assert.NotNull(remainingGuardianships);
@@ -366,7 +368,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task PostGuardianship_PostsGuardianship()
+    public async Task PostGuardianship_GuardianshipDoesNotExist_CreatesGuardianship()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -378,8 +380,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen2 = await _userSeeder.SeedAsync(db, Seed);
         var citizen3 = await _userSeeder.SeedAsync(db, Seed);
 
-        List<GuardianshipOptions> opt = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
-        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 2, opt);
+        List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
+        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 2, options);
 
         // Faker guardianship
         Guardianship guardianshipFaker = new Faker<Guardianship>().UseSeed(Seed)
@@ -389,9 +391,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new RequestGuardianshipDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen3.User.Id
+            CitizenId = citizen3.User.Id,
+            GuardianType = guardianshipFaker.GuardianType
         });
 
         //----- ASSERT -----\\
@@ -406,7 +409,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
     // ---------- /nonCitizens on invalid inputs ---------- \\
     [Fact]
-    public async Task PatchNonCitizen_ReturnsUnauthorizedResponseOnNonUnauthorizedOldPassword()
+    public async Task PatchNonCitizen_OldPasswordIsWrong_ReturnsUnauthorized()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -427,7 +430,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var fetchedNonCitizen = await service.PatchNonCitizenAsync(
             nonCitizen.Id,
-            new RequestPatchNonCitizenDTO
+            new PatchNonCitizenRequestDTO
             {
                 OldPassword = ogPassword + "udsw",
                 NewPassword = nonCitizenFaker.Password,
@@ -436,11 +439,11 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ASSERT -----\\
         Assert.Null(fetchedNonCitizen.Item2);
         Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, nonCitizenFaker.Password));
-        Assert.Equal(HttpReponseType.Unauthorized.ToString(), fetchedNonCitizen.Item1.ToString());
+        Assert.Equal(HttpResponseType.Unauthorized.ToString(), fetchedNonCitizen.Item1.ToString());
     }
 
     [Fact]
-    public async Task PostNonCitizen_ReturnsConflictResponseOnNonUniqueEmail()
+    public async Task PostNonCitizen_EmailIsNotUnique_ReturnsConflict()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -461,7 +464,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ACT -----\\
         var fetchedNonCitizen = await service.PostNonCitizenAsync(
-            new RequestPostNonCitizenDTO
+            new PostNonCitizenRequestDTO
             {
                 FirstName = nonCitizenFaker.FirstName,
                 LastName = nonCitizenFaker.LastName,
@@ -472,13 +475,13 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
         Assert.Null(fetchedNonCitizen.Item2);
-        Assert.Equal(HttpReponseType.Conflict.ToString(), fetchedNonCitizen.Item1.ToString());
+        Assert.Equal(HttpResponseType.Conflict.ToString(), fetchedNonCitizen.Item1.ToString());
     }
 
-    // ---------- /nonCitizens/userRoles on invalid inputs ---------- \\
+    // ---------- /nonCitizens/employeeRoles on invalid inputs ---------- \\
 
     [Fact]
-    public async Task PostUserRole_RetunsNotFoundOnNonExistingOrganisation()
+    public async Task PostEmployeeRole_OrganizationDoesNotExist_ReturnsNotFound()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -486,10 +489,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var seededNoncitizen = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
         var nonCitizen = Assert.IsType<NonCitizen>(seededNoncitizen.User);
 
-        // No organizations yet -> So new userRole is forced to fail.
+        // No organizations yet -> So new employeeRole is forced to fail.
 
-        // Faker userRole
-        UserRole userRoleFaker = new Faker<UserRole>().UseSeed(Seed)
+        // Faker employeeRole
+        EmployeeRole employeeRoleFaker = new Faker<EmployeeRole>().UseSeed(Seed)
                                     .RuleFor(urf => urf.NonCitizenId, f => nonCitizen.Id)
                                     .RuleFor(urf => urf.Role, f => f.PickRandom<RoleType>())
                                     .RuleFor(urf => urf.OrganizationId, f => f.Random.Int(1, 1000));
@@ -497,21 +500,21 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedUserRoles = await service.PostUserRoleAsync(nonCitizen.Id, new RequestNonCitizenUserRoleDTO
+        var fetchedEmployeeRoles = await service.PostEmployeeRoleAsync(nonCitizen.Id, new NonCitizenEmployeeRoleRequestDTO
         {
-            Role = userRoleFaker.Role,
-            OrganizationId = userRoleFaker.OrganizationId
+            Role = employeeRoleFaker.Role,
+            OrganizationId = employeeRoleFaker.OrganizationId
         });
 
         //----- ASSERT -----\\
-        Assert.Null(fetchedUserRoles.Item2);
-        Assert.Equal(HttpReponseType.NotFound.ToString(), fetchedUserRoles.Item1.ToString());
+        Assert.Null(fetchedEmployeeRoles.Item2);
+        Assert.Equal(HttpResponseType.NotFound.ToString(), fetchedEmployeeRoles.Item1.ToString());
     }
 
     // ---------- /nonCitizens/guardianships on invalid inputs ---------- \\
 
     [Fact]
-    public async Task PostGuardianship_ReturnsConflictResonseOnExistingGuardianship()
+    public async Task PostGuardianship_GuardianshipExists_ReturnsConflict()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -523,8 +526,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen2 = await _userSeeder.SeedAsync(db, Seed);
         var citizen3 = await _userSeeder.SeedAsync(db, Seed);
 
-        List<GuardianshipOptions> opt = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
-        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 2, opt);
+        List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
+        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 2, options);
 
         // Faker guardianship
         Guardianship guardianshipFaker = new Faker<Guardianship>().UseSeed(Seed)
@@ -534,14 +537,15 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new RequestGuardianshipDTO
+        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
-            CitizenId = citizen2.User.Id
+            CitizenId = citizen2.User.Id,
+            GuardianType = guardianshipFaker.GuardianType,
         });
 
         //----- ASSERT -----\\
         Assert.Null(fetchedGuardianships.Item2);
-        Assert.Equal(HttpReponseType.Conflict.ToString(), fetchedGuardianships.Item1.ToString());
+        Assert.Equal(HttpResponseType.Conflict.ToString(), fetchedGuardianships.Item1.ToString());
     }
 
 }
