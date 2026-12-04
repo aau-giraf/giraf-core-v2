@@ -32,9 +32,6 @@ public class PostImageRequestDTO : IValidatableObject
         nullCount = ClassId == null ? nullCount + 1 : nullCount;
         nullCount = OrganizationId == null ? nullCount + 1 : nullCount;
 
-        Console.WriteLine($"cit: {(CitizenId is null ? "null" : CitizenId)}");
-        Console.WriteLine($"cit: {(ClassId is null ? "null" : ClassId)}");
-        Console.WriteLine($"cit: {(OrganizationId is null ? "null" : OrganizationId)}");
         // Returns error if there is no way to identify who the Returns error if there is no way to identify who the picture belogs to
         if (nullCount != 2)
         {
@@ -44,7 +41,12 @@ public class PostImageRequestDTO : IValidatableObject
             );
         }
 
-        HashSet<string> allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        if (TitleDa is null && TitleEn is null)
+            yield return new ValidationResult(
+                "Parameters 'TitleDa' and 'TitleEn' cannot both be null!", new[] { nameof(PostImageRequestDTO) }
+            );
+
+        HashSet<string> allowedExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
             ".jpeg", ".jpg", ".png", ".heic", ".webp"
         };
