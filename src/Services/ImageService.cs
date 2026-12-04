@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,13 +7,8 @@ public class ImageService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
 
-    private List<ImageResponseDTO>? ConvertImagesToDTO(List<Image> images)
+    private List<ImageResponseDTO> ConvertImagesToResponseDTOs(List<Image> images)
     {
-        if (images is null)
-        {
-            return null;
-        }
-
         List<ImageResponseDTO> imagesDTO = [];
         foreach (Image image in images)
         {
@@ -31,15 +24,23 @@ public class ImageService(AppDbContext db)
         return imagesDTO;
     }
 
-    public async Task<Results<FileContentHttpResult, NotFound, ForbidHttpResult>> GetImageById(
-        int id,
-        ClaimsPrincipal user,
-        IWebHostEnvironment environment)
+    private ImageResponseDTO ConvertImageToResponseDTO(Image image)
+    {
+        return new ImageResponseDTO
+        {
+            ImageId = image.Id,
+            TitleDa = image.TitleDa,
+            TitleEn = image.TitleEn,
+            Base64File = Convert.ToBase64String(File.ReadAllBytes(image.Path))
+        };
+    }
+
+    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageByIdAsync(int id)
     {
         var image = await _db.Images.FindAsync(id);
 
         if (image == null)
-            return TypedResults.NotFound();
+            return TypedResults.NotFound($"Image could not be found based in ID: {id}");
 
         //         var organizationId = user.FindFirst("OrganizationId")?.Value;
         //
@@ -49,63 +50,41 @@ public class ImageService(AppDbContext db)
         //         if (image.OrganizationId != orgId)
         //             return TypedResults.Forbid();
 
-        var filePath = Path.Combine(
-            environment.ContentRootPath,
-            "images",
-            image.Path
-        );
-
-        if (!File.Exists(filePath))
-            return TypedResults.NotFound();
-
-        var imageBytes = await File.ReadAllBytesAsync(filePath);
-
-        return TypedResults.File(
-            imageBytes,
-            "image/png"
-        );
+        return TypedResults.Ok(ConvertImageToResponseDTO(image));
     }
 
-    public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int cit_id)
+    public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int citizenId)
     {
-        var citizen = await _db.Citizens.FindAsync(citizenId);
+        bool citizenExists = await _db.Citizens.AnyAsync(c => c.Id == citizenId);
 
-        if (citizen is null)
-        {
-            return null;
-        }
+        if (!citizenExists) return null;
 
         List<Image> images = await _db.Images.AsNoTracking()
-                                             .Where(i => i.CitizenId == cit_id)
+                                             .Where(i => i.CitizenId == citizenId)
                                              .ToListAsync();
 
-        return ConvertImagesToDTO(images);
+        return ConvertImagesToResponseDTOs(images);
     }
 
     public async Task<List<ImageResponseDTO>?> GetImagesByClassIdAsync(int classId)
     {
-        var class_ = await _db.Classes.FindAsync(classId);
-        if (class_ is null)
-        {
-            return null;
-        }
+        bool classExists = await _db.Classes.AnyAsync(c => c.Id == classId);
+
+        if (!classExists) return null;
 
         List<Image> images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
 
-        return ConvertImagesToDTO(images);
+        return ConvertImagesToResponseDTOs(images);
     }
 
     public async Task<List<ImageResponseDTO>?> GetImagesByOrganizationIdAsync(int organizationId)
     {
-        var organization = await _db.Organizations.FindAsync(organizationId);
-        if (organization is null)
-        {
-            return null;
-        }
+        var organizationExists = await _db.Organizations.AnyAsync(o => o.Id == organizationId);
+        if (!organizationExists) return null;
 
         List<Image> images = await _db.Images.AsNoTracking().Where(i => i.OrganizationId == organizationId).ToListAsync();
 
-        return ConvertImagesToDTO(images);
+        return ConvertImagesToResponseDTOs(images);
     }
 
     public async Task<bool> DeleteImageAsync(int imageId)
@@ -184,14 +163,14 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Image?> CreateImagesAsync(PostImageRequestDTO imageRequest)
+    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> CreateImagesAsync(PostImageRequestDTO imageRequest)
     {
         var stringPath = await StoreImageAsync(imageRequest.File);
 
         var organization = imageRequest.OrganizationId != null ? await _db.Organizations.FindAsync(imageRequest.OrganizationId) : await FindOrganizationAsync(imageRequest.CitizenId, imageRequest.ClassId);
         if (organization == null)
         { // If it is not possible to connect the request to an org return null
-            return null;
+            return TypedResults.NotFound<string>($"Could not find organization connected to requested image.");
         }
 
         var image = new Image
@@ -201,7 +180,7 @@ public class ImageService(AppDbContext db)
             Path = stringPath,
             CitizenId = imageRequest.CitizenId,
             ClassId = imageRequest.ClassId,
-            OrganizationId = organization!.Id,
+            OrganizationId = organization.Id,
             OriginApp = imageRequest.OriginApp,
         };
 

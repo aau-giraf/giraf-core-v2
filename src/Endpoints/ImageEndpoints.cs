@@ -13,32 +13,20 @@ public static class ImageEndpoints
         var group = application.MapGroup("/images");
 
         group.MapGet("/{imageId}", GetImageById);
-        group.MapGet("/Citizen/{cit_id}", GetImagesByCitizenId);
+        group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenId);
         group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationId);
         group.MapGet("/Class/{classId}", GetImagesByClassId);
         group.MapPost("/", PostImage).DisableAntiforgery(); // needed for us to sent a Form via Postman/bruno
         group.MapDelete("/{image_id}", DeleteImage);
     }
 
-    private static async Task<Results<
-        FileContentHttpResult,
-        NotFound,
-        ForbidHttpResult
-    >> GetImageById(
-        int imageId,
-        ClaimsPrincipal userJwt,
-        IWebHostEnvironment environment,
-        ImageService imageService)
+    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageById(int imageId, ImageService imageService)
     {
-        return await imageService.GetImageById(
-            imageId,
-            userJwt,
-            environment
-        );
+        return await imageService.GetImageByIdAsync(imageId);
     }
 
     // GET images with a specific Citizen id and returns a list with all images
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenId(int cit_id, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenId(int citizenId, ImageService imageService)
     {
         var images = await imageService.GetImagesByCitizenIdAsync(citizenId);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
@@ -77,7 +65,7 @@ public static class ImageEndpoints
     }
 
     // This endpoint is similar to the "PostImage" yet there are some differences like this has to get a TicketId in the body
-    private static async Task<Results<Created<Image>, BadRequest<string>>> PostGeneratedImageAsync([FromForm] PostGeneratedImageRequestDTO imageRequest, ImageService imageService)
+    private static async Task<Results<Created<CreateImageResponseDTO>, BadRequest<string>>> PostGeneratedImageAsync([FromForm] PostGeneratedImageRequestDTO imageRequest, ImageService imageService)
     {
         // An AI-generated image must belong to a ticket, otherwise the client can never find it
         if (string.IsNullOrWhiteSpace(imageRequest.TicketId))
@@ -90,7 +78,7 @@ public static class ImageEndpoints
 
         return image is null
             ? TypedResults.BadRequest("Could not find an organization for the image")
-            : TypedResults.Created($"/images/{image.Id}", image);
+            : TypedResults.Created($"/images/{image.ImageId}", image);
     }
 
     private static async Task<Ok<IsImageDoneResponseDTO>> IsImageDoneAsync(string ticketId, ImageService imageService)
