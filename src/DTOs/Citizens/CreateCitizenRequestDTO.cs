@@ -9,7 +9,7 @@ namespace giraf_core_v2.DTOs.Citizens;
 public class CreateCitizenRequestDTO
 {
     [Required]
-    public int ClassId { get; set; }
+    public required int ClassId { get; set; }
 
     [Length(3, 255)]
     public required string FirstName { get; set; }

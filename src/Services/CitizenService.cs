@@ -1,10 +1,12 @@
-﻿namespace giraf_core_v2.Services;
+﻿using Microsoft.EntityFrameworkCore;
+
+namespace giraf_core_v2.Services;
 
 public class CitizenService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
 
-    public async Task<GetCitizenResponseDTO?> GetCitizenAsync(int citizenId)
+    public async Task<GetCitizenResponseDTO?> GetCitizenAsync(int citizenId) // Brug .select i LINQ querien til kun at vælge det data vi skal bruge til DTO'en.
     {
         var citizen = await _db.Citizens.FindAsync(citizenId);
 
@@ -27,6 +29,13 @@ public class CitizenService(AppDbContext db)
 
     public async Task<GetCitizenResponseDTO?> CreateCitizenAsync(CreateCitizenRequestDTO createCitizen)
     {
+        var schoolClass = await _db.Classes.FindAsync(createCitizen.ClassId);
+
+        if (schoolClass is null)
+        {
+            return null;
+        }
+
         var citizen = new Citizen
         {
             ClassId = createCitizen.ClassId,
@@ -35,12 +44,6 @@ public class CitizenService(AppDbContext db)
             Password = BCrypt.Net.BCrypt.HashPassword(createCitizen.Password, 12),
             Username = createCitizen.Username,
         };
-
-        var schoolClass = await _db.Classes.FindAsync(createCitizen.ClassId);
-        if (schoolClass is null)
-        {
-            return null;
-        }
 
         _db.Citizens.Add(citizen);
         await _db.SaveChangesAsync();
@@ -66,11 +69,13 @@ public class CitizenService(AppDbContext db)
 
         if (updateCitizen.ClassId is not null)
         {
-            var schoolClass = await _db.Classes.FindAsync(updateCitizen.ClassId.Value);
-            if (schoolClass is null)
+            bool classExists = await _db.Classes.AnyAsync(c => c.Id == updateCitizen.ClassId.Value);
+
+            if (!classExists)
             {
                 return null;
             }
+
             citizen.ClassId = updateCitizen.ClassId.Value;
         }
 
@@ -92,7 +97,7 @@ public class CitizenService(AppDbContext db)
 
     public async Task<bool> DeleteCitizenAsync(int citizenId)
     {
-        var citizen = await _db.Citizens.FindAsync(citizenId);
+        var citizen = await _db.Citizens.FindAsync(citizenId); // prøv try catch på .SaveChangesAsync, håndter exception fremfor null check inden kald. Husk god exception besked.
         if (citizen is not null)
         {
             _db.Citizens.Remove(citizen);

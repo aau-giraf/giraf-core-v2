@@ -34,6 +34,7 @@ public static class NonCitizenEndpoints
 
     private static async Task<Results<NotFound, UnauthorizedHttpResult, BadRequest, Conflict, Ok<GetNonCitizenResponseDTO>>> PatchNonCitizenAsync(int nonCitizenId, [FromBody] PatchNonCitizenRequestDTO patchNonCitizen, NonCitizenService nonCitizenService)
     {
+        // TODO: Fjern password fra DTO'en. Logikken skal ikke ske her, men i User Endpoints/Service.
         var nonCitizen = await nonCitizenService.PatchNonCitizenAsync(nonCitizenId, patchNonCitizen);
         return nonCitizen.Item1 switch
         {
@@ -78,6 +79,8 @@ public static class NonCitizenEndpoints
     private static async Task<Results<Ok<GetNonCitizenEmployeeRolesResponseDTO>, NotFound, Conflict, BadRequest>> PostEmployeeRoleAsync(int nonCitizenId, [FromBody] NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole, NonCitizenService nonCitizenService)
     {
         var employeeRole = await nonCitizenService.PostEmployeeRoleAsync(nonCitizenId, nonCitizenEmployeeRole);
+
+        // TODO: Flere Not Found beskeder. Giv dem beskrivelse hvis det er bruger eller org.
         return employeeRole.Item1 switch
         {
             HttpResponseType.NotFound => TypedResults.NotFound(),
@@ -89,6 +92,7 @@ public static class NonCitizenEndpoints
 
     private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound>> GetGuardianshipsAsync(int nonCitizenId, NonCitizenService nonCitizenService)
     {
+        // TODO: bedre respons DTO. Har unødig data og forbindelser
         var guardianships = await nonCitizenService.GetGuardianshipsAsync(nonCitizenId);
         return guardianships == null ? TypedResults.NotFound() : TypedResults.Ok(guardianships);
     }
@@ -102,6 +106,8 @@ public static class NonCitizenEndpoints
     private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
     {
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
+
+        // TODO: fejlbeskeder i responses
         return guardianships.Item1 switch
         {
             HttpResponseType.NotFound => TypedResults.NotFound(),
