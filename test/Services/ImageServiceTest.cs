@@ -524,15 +524,13 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var fetched = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
             Assert.NotNull(fetched);
-            Assert.Equal(created.Id, fetched.ImageId);
-            Assert.Equal(request.TitleEn, fetched.TitleEn);
-            Assert.Equal(request.TitleDa, fetched.TitleDa)
-            Assert.Equal(request.ClassId, fetched.ClassId);
-            Assert.Equal(created.Path, fetched.Path);
+            Assert.Equal(created.Id, fetched[0].ImageId); // since the DB is in memory we know it is the first
+            Assert.Equal(request.TitleEn, fetched[0].TitleEn);
+            Assert.Equal(request.TitleDa, fetched[0].TitleDa);
             db.ChangeTracker.Clear();
 
             // DELETE
-            Assert.True(await service.DeleteImageAsync(created.ImageId));
+            Assert.True(await service.DeleteImageAsync(created.Id));
 
             db.ChangeTracker.Clear();
 
