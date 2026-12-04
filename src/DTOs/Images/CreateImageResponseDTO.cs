@@ -26,6 +26,8 @@ public class CreateImageResponseDTO : IValidatableObject
 
     public DateTime CreatedAt { get; set; }
 
+    public OriginApp OriginApp { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (TitleDa is null && TitleEn is null)

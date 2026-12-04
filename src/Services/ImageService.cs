@@ -179,7 +179,8 @@ public class ImageService(AppDbContext db)
             CitizenId = image.CitizenId ?? null,
             ClassId = image.ClassId ?? null,
             Path = image.Path,
-            CreatedAt = image.CreatedAt
+            CreatedAt = image.CreatedAt,
+            OriginApp = image.OriginApp
         };
     }
 
