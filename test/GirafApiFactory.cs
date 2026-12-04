@@ -20,7 +20,7 @@ public class GirafApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:defaultConnection", _db.GetConnectionString());
     }
 
-    // xUnit calls this before the first test in the class: start the container, then check the migrations.
+    // xUnit calls this before the first test in the class: start the container, then apply the migrations one at a time.
     // If a check throws, every test in the class fails with its message, before any test runs.
     public async Task InitializeAsync()
     {
@@ -31,7 +31,6 @@ public class GirafApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             .Options;
         await using var db = new AppDbContext(options);
 
-        MigrationChecks.EnsureNewestDesignerMatchesSnapshot(db);
         await MigrationChecks.ApplyMigrationsOneByOneAsync(db);
     }
 

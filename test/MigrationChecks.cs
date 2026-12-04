@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace giraf_core_v2.Tests;
 
-// Migration checks that run before the database tests, so a broken migration fails with a clear message.
+// Migration checks, so a broken migration fails with a clear message.
 public static class MigrationChecks
 {
     // The newest migration's Designer must describe the same model as the snapshot.
