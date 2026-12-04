@@ -5,8 +5,6 @@ using System.Text.Json;
 
 using giraf_core_v2.Auth;
 
-using Xunit.Abstractions;
-
 namespace giraf_core_v2.Tests.Integration;
 
 public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output) : TestBase(output), IClassFixture<GirafApiFactory>
@@ -55,7 +53,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -84,7 +82,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -104,7 +102,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -130,7 +128,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -156,7 +154,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -183,7 +181,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -210,7 +208,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -342,7 +340,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 
@@ -352,7 +350,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         var seededUser = await factory.ArrangeAsync(async db =>
         {
             var user = await UserSeeder.SeedAsync(db, Seed);
-            user.User.Username = user.User.Username.ToLower(); 
+            user.User.Username = user.User.Username.ToLower();
             await db.SaveChangesAsync();
             return user;
         });
@@ -373,7 +371,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         }
         finally
         {
-            await factory.ResetDatabaseAsync(); 
+            await factory.ResetDatabaseAsync();
         }
     }
 }

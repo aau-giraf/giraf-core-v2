@@ -5,6 +5,8 @@ namespace giraf_core_v2.Tests.Services;
 public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 {
     private readonly UserSeeder _userSeeder = new();
+    private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly ClassSeeder _classSeeder = new();
 
     // TODO: add sanitization tests, once sanitization has been made.
     [Fact]
@@ -158,9 +160,9 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var organization = await OrganizationSeeder.SeedAsync(db, Seed);
 
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: admin.Id, role: RoleType.Admin);
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user1.Id, role: RoleType.Employee);
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user2.Id, role: RoleType.Employee);
+        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user1.Id, role: RoleType.Admin);
+        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user1.Id, role: RoleType.Employee);
+        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user2.Id, role: RoleType.Employee);
 
         var service = new UserService(db);
 
@@ -178,12 +180,11 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedAsync(db, Seed);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
         var admin = seededUser.User;
 
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
-
-        await UserRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: admin.Id, role: RoleType.Admin);
+        await EmployeeRoleSeeder.SeedAsync(db, Seed, organization, nonCitizenId: admin.Id, role: RoleType.Admin);
 
         int nonExistingId = admin.Id + 100;
 
@@ -289,6 +290,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.NotNull(user);
 
+        string oldPassword = user.Password;
         string newPassword = "HestePeter2*2=4";
         var service = new UserService(db);
 
@@ -296,15 +298,15 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             user.Id,
             new UpdatePasswordRequestDTO
             {
-                OldPassword = "CorrectPasswordByHestePeter",
+                OldPassword = oldPassword,
                 NewPassword = newPassword
             });
 
         Assert.Equal(1, result);
 
         var afterCallUser = await db.Users.SingleAsync(u => u.Id == user.Id);
-        Assert.True(BCrypt.Net.BCrypt.Verify(password, afterCallUser.Password));
-        Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
+        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(oldPassword, afterCallUser.Password));
     }
 
     [Fact]
@@ -472,7 +474,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
         var user = (NonCitizen)seededUser.User;
 
         string newEmail = "new@test.dk";
@@ -499,7 +501,11 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var citizen = await CitizenSeeder.SeedAsync(db, Seed);
+
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+        var seededCitizen = await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id));
+        var citizen = Assert.IsType<Citizen>(seededCitizen.User);
 
         var service = new UserService(db);
 
@@ -541,7 +547,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
         var user = (NonCitizen)seededUser.User;
         string ogEmail = user.Email;
 
@@ -567,7 +573,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
         var user = (NonCitizen)seededUser.User;
         string ogEmail = user.Email;
 
@@ -593,7 +599,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUsers = await UserSeeder.SeedManyAsync(db, Seed, 2);
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
         var user1 = (NonCitizen)seededUsers[0].User;
         var user2 = (NonCitizen)seededUsers[1].User;
         string ogEmail = user1.Email;
@@ -620,7 +626,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUsers = await UserSeeder.SeedManyAsync(db, Seed, 2);
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
         var user1 = (NonCitizen)seededUsers[0].User;
         var user2 = (NonCitizen)seededUsers[1].User;
         string ogEmailUser2 = user2.Email;

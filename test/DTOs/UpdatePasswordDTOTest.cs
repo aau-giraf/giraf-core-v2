@@ -1,7 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 
-using Xunit.Abstractions;
-
 public class UpdatePasswordDTOTest(ITestOutputHelper output) : TestBase(output)
 {
     [Theory]

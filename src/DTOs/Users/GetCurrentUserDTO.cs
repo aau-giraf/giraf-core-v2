@@ -20,7 +20,7 @@ public class GetCurrentUserDTO
     [MaxLength(255)]
     [ValidEmail]
     public string? Email { get; set; }
-    
+
     [Required]
-    public List<int> OrganizationIds { get; set; } =  [];
+    public List<int> OrganizationIds { get; set; } = [];
 }

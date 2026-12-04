@@ -21,12 +21,12 @@ public class UserService(AppDbContext db)
     public async Task<bool> AdminOrganizationAsync(int callerId, int targetUserId)
     {
         // Finds the Organization of the admin
-        var adminOrgIds = _db.UserRoles
+        var adminOrgIds = _db.EmployeeRoles
             .Where(r => r.NonCitizenId == callerId && r.Role == RoleType.Admin)
             .Select(r => r.OrganizationId);
 
         //Is the target a non-citizen in the admins organization
-        if (await _db.UserRoles.AnyAsync(
+        if (await _db.EmployeeRoles.AnyAsync(
             r => r.NonCitizenId == targetUserId && adminOrgIds.Contains(r.OrganizationId)))
             return true;
 
@@ -46,7 +46,7 @@ public class UserService(AppDbContext db)
                 .Where(c => c.Id == id && c.Class != null)
                 .Select(c => c.Class!.OrganizationId)
                 .ToListAsync()
-            : await _db.UserRoles
+            : await _db.EmployeeRoles
                 .Where(r => r.NonCitizenId == id)
                 .Select(r => r.OrganizationId)
                 .Distinct() // If a user has multiple roles in the same organization, we only want to return the organization once
@@ -93,7 +93,7 @@ public class UserService(AppDbContext db)
         return false; */
     }
 
-    public async Task<User?> UpdateCurrentUserAsync(int id, UpdateUserDTO inputUser)
+    public async Task<User?> UpdateCurrentUserAsync(int id, UpdateUserRequestDTO inputUser)
     {
         // TODO: Hvem må kalde endpointet? Og husk citizens ikke har emails. Admin skal kunne og Guardianship
         var user = await _db.Users.FindAsync(id);
@@ -133,7 +133,7 @@ public class UserService(AppDbContext db)
         return user;
     }
 
-    public async Task<int> UpdateUserPasswordAsync(int id, UpdatePasswordDTO updatePassword)
+    public async Task<int> UpdateUserPasswordAsync(int id, UpdatePasswordRequestDTO updatePassword)
     {
         var user = await _db.Users.FindAsync(id);
 
@@ -190,19 +190,19 @@ public class UserService(AppDbContext db)
         return UserServiceResult.Succes;
     }
 
-    public async Task<LoginResponseDTO?> Login(LoginRequestDTO loginRequestDTO)
+    public async Task<LoginResponseDTO?> LoginAsync(LoginRequestDTO loginRequestDTO)
     {
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.Equals(loginRequestDTO.Username.ToLower()));
 
         // If user doesn't exist or password is incorrect, return null.
-        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.Password))
+        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequestDTO.Password, user.Password))
         {
             return null;
         }
 
         List<RoleType> roles = user switch
         {
-            NonCitizen => await _db.UserRoles
+            NonCitizen => await _db.EmployeeRoles
                 .Where(r => r.NonCitizenId == user.Id)
                 .Select(r => r.Role)
                 .Distinct()

@@ -1,3 +1,4 @@
+global using giraf_core_v2.Auth;
 global using giraf_core_v2.Data;
 global using giraf_core_v2.DTOs.Citizens;
 global using giraf_core_v2.DTOs.Classes;
@@ -11,4 +12,3 @@ global using giraf_core_v2.Endpoints;
 global using giraf_core_v2.Legacy_2;
 global using giraf_core_v2.Models;
 global using giraf_core_v2.Services;
-global using giraf_core_v2.Auth;

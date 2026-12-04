@@ -1,7 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 
-using Xunit.Abstractions;
-
 using ValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
 
 public class UpdateUserEmailDTOTest(ITestOutputHelper output) : TestBase(output)
