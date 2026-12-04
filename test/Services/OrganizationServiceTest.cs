@@ -170,5 +170,35 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
     }
 
     [Fact]
-    public async Task
+    public async Task CreateClassInOrganization_WhenOrganizationExists_CreatesClassForTheOrganization()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        CreateClassDTO createClassDto = new() { Name = "5.A" };
+
+        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(createClassDto, organization.Id);
+
+        Assert.NotNull(organizationClass);
+        Assert.Equal("5.A", organizationClass.Name);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+    }
+
+    [Fact]
+    public async Task CreateClassInOrganization_WhenOrganizationDoesNotExist_ReturnsNotFound()
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        CreateClassDTO createClassDto = new() { Name = "3.B" };
+
+        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(createClassDto, 32);
+
+        Assert.Null(organizationClass);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+    }
 }
