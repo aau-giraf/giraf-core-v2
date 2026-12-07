@@ -12,7 +12,7 @@ public static class ImageEndpoints
     {
         var group = application.MapGroup("/images");
 
-        group.MapGet("/{imageId}", GetImageById);
+        group.MapGet("/{ticketId}", GetImageByTicketId);
         group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenId);
         group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationId);
         group.MapGet("/Class/{classId}", GetImagesByClassId);
@@ -20,7 +20,7 @@ public static class ImageEndpoints
         group.MapDelete("/{image_id}", DeleteImage);
     }
 
-    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageById(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
+    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketId(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
     {
         return await imageService.GetImageByTicketIdAsync(ticketId, currentUser);
     }
