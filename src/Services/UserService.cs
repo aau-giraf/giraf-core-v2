@@ -1,34 +1,102 @@
-using giraf_core_v2.Auth;
-
 using Microsoft.EntityFrameworkCore;
 
-namespace giraf_core_v2.Services;
+public enum UserServiceResult
+{
+    Succes,
+    NotFound,
+    Forbidden,
+    CanNotDeleteSelf,
+    UsernameTaken,
+    EmailTaken,
+    EmailNotAllowedForCitizen,
+    WrongPassword,
+    WrongOldEmail
+}
 
 public class UserService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
 
-    public async Task<User?> GetCurrentUserAsync(int userId)
+    // Which Organization can admin control and which non/citizens
+    public async Task<bool> AdminOrganizationAsync(int callerId, int targetUserId)
     {
-        return await _db.Users.FindAsync(userId);
+        // Finds the Organization of the admin
+        var adminOrgIds = _db.EmployeeRoles
+            .Where(r => r.NonCitizenId == callerId && r.Role == RoleType.Admin)
+            .Select(r => r.OrganizationId);
+
+        //Is the target a non-citizen in the admins organization
+        if (await _db.EmployeeRoles.AnyAsync(
+            r => r.NonCitizenId == targetUserId && adminOrgIds.Contains(r.OrganizationId)))
+            return true;
+
+        // If not, then the target is a Citizen in a class in the organization
+        return await _db.Users.OfType<Citizen>().AnyAsync(c => c.Id == targetUserId && adminOrgIds.Contains(c.Class!.OrganizationId));
     }
 
-    public async Task<bool> DeleteCurrentUserAsync(int userId)
+    public async Task<GetCurrentUserDTO?> GetCurrentUserAsync(int id)
     {
-        // return true on successful update
-        if (await _db.Users.FindAsync(userId) is User user)
+        var user = await _db.Users.FindAsync(id);
+
+        if (user is null)
+            return null;
+
+        List<int> organizationIds = user is Citizen
+            ? await _db.Users.OfType<Citizen>()
+                .Where(c => c.Id == id && c.Class != null)
+                .Select(c => c.Class!.OrganizationId)
+                .ToListAsync()
+            : await _db.EmployeeRoles
+                .Where(r => r.NonCitizenId == id)
+                .Select(r => r.OrganizationId)
+                .Distinct() // If a user has multiple roles in the same organization, we only want to return the organization once
+                .ToListAsync();
+
+        return new GetCurrentUserDTO
+        {
+            Id = user.Id,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            UserName = user.Username,
+            Email = user is NonCitizen nonCitizen ? nonCitizen.Email : null,
+            OrganizationIds = organizationIds
+        };
+    }
+
+    public async Task<UserServiceResult> DeleteCurrentUserAsync(int callerId, int id)
+    {
+        // Admin can not delete itself
+        if (callerId == id)
+            return UserServiceResult.CanNotDeleteSelf;
+
+        // Is admin over the user
+        if (!await AdminOrganizationAsync(callerId, id))
+            return UserServiceResult.Forbidden;
+
+        // Does the user exist
+        var user = await _db.Users.FindAsync(id);
+        if (user is null)
+            return UserServiceResult.NotFound;
+
+        _db.Users.Remove(user);
+        await _db.SaveChangesAsync();
+        return UserServiceResult.Succes;
+
+        // Return true on successful delete.
+        /* if (await _db.Users.FindAsync(id) is User user)
         {
             _db.Users.Remove(user);
             await _db.SaveChangesAsync();
             return true;
         }
 
-        return false;
+        return false; */
     }
 
-    public async Task<User?> UpdateCurrentUserAsync(int userId, UpdateUserRequestDTO inputUser)
+    public async Task<User?> UpdateCurrentUserAsync(int id, UpdateUserRequestDTO inputUser)
     {
-        var user = await _db.Users.FindAsync(userId);
+        // TODO: Hvem må kalde endpointet? Og husk citizens ikke har emails. Admin skal kunne og Guardianship
+        var user = await _db.Users.FindAsync(id);
 
         // Return null if user does not exist.
         if (user is null)
@@ -37,19 +105,26 @@ public class UserService(AppDbContext db)
         }
 
         // Update supplied fields.
-        if (inputUser.FirstName is not null)
+        if (inputUser.FirstName is not null && inputUser.FirstName != user.FirstName)
         {
             user.FirstName = inputUser.FirstName;
         }
 
-        if (inputUser.LastName is not null)
+        if (inputUser.LastName is not null && inputUser.LastName != user.LastName)
         {
             user.LastName = inputUser.LastName;
         }
 
-        if (inputUser.Username is not null)
+        if (inputUser.Username is not null && inputUser.Username != user.Username)
         {
-            user.Username = inputUser.Username;
+            if (await _db.Users.AnyAsync(u => u.Username == inputUser.Username))
+            {
+                // hvad skal kalderen få af svar hvis brugernavn er taget? samme med email.
+            }
+            else
+            {
+                user.Username = inputUser.Username;
+            }
         }
 
         // Save changes.
@@ -58,9 +133,9 @@ public class UserService(AppDbContext db)
         return user;
     }
 
-    public async Task<int> UpdateUserPasswordAsync(int userId, UpdatePasswordRequestDTO updatePassword)
+    public async Task<int> UpdateUserPasswordAsync(int id, UpdatePasswordRequestDTO updatePassword)
     {
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _db.Users.FindAsync(id);
 
         // Return 0 if user does not exist.
         if (user is null)
@@ -83,15 +158,58 @@ public class UserService(AppDbContext db)
         return 2;
     }
 
-    public async Task<LoginResponseDTO?> LoginAsync(LoginRequestDTO loginRequest)
+    public async Task<UserServiceResult> UpdateUserEmailAsync(int id, UpdateUserEmailDTO updateEmail)
     {
-        var user = await _db.Users.SingleOrDefaultAsync(u => u.Username == loginRequest.Username);
+        var user = await _db.Users.FindAsync(id);
+        if (user is null)
+            return UserServiceResult.NotFound;
+
+        if (user is not NonCitizen nonCitizen)
+            return UserServiceResult.EmailNotAllowedForCitizen;
+
+        if (!BCrypt.Net.BCrypt.Verify(updateEmail.Password, user.Password))
+            return UserServiceResult.WrongPassword;
+
+        if (!string.Equals(updateEmail.OldEmail, nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
+            return UserServiceResult.WrongOldEmail;
+
+        var newEmail = updateEmail.NewEmail.Trim().ToLowerInvariant();
+        var oldEmail = updateEmail.OldEmail.Trim().ToLowerInvariant();
+
+        if (!string.Equals(updateEmail.OldEmail.Trim(), nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
+            return UserServiceResult.WrongOldEmail;
+
+        if (newEmail == nonCitizen.Email)
+            return UserServiceResult.Succes;
+
+        if (await _db.Users.OfType<NonCitizen>().AnyAsync(n => n.Email == newEmail && n.Id != id))
+            return UserServiceResult.EmailTaken;
+
+        nonCitizen.Email = newEmail;
+        await _db.SaveChangesAsync();
+        return UserServiceResult.Succes;
+    }
+
+    public async Task<LoginResponseDTO?> LoginAsync(LoginRequestDTO loginRequestDTO)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Username.Equals(loginRequestDTO.Username.ToLower()));
 
         // If user doesn't exist or password is incorrect, return null.
-        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.Password))
+        if (user is null || !BCrypt.Net.BCrypt.Verify(loginRequestDTO.Password, user.Password))
         {
             return null;
         }
+
+        List<RoleType> roles = user switch
+        {
+            NonCitizen => await _db.EmployeeRoles
+                .Where(r => r.NonCitizenId == user.Id)
+                .Select(r => r.Role)
+                .Distinct()
+                .ToListAsync(),
+            Citizen => [],
+            _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
+        };
 
         TokenProvider tokenProvider = new();
 
@@ -100,7 +218,7 @@ public class UserService(AppDbContext db)
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username,
-            Jwt = tokenProvider.Create(user)
+            Jwt = tokenProvider.Create(user, roles)
         };
     }
 }

@@ -17,7 +17,8 @@ public class RegisterUserRequestDTO
     public required string LastName { get; set; }
 
     [Required]
-    [EmailAddress]
+    [MaxLength(255)]
+    [ValidEmail]
     public required string Email { get; set; }
 
     [Required]
