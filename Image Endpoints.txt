@@ -1,0 +1,11 @@
+GetImageById -> Ticket ID
+    Skal tjekke om du overhovedet må se det billed.
+
+GetImages -> Find alle billeder den person har adgang til.
+
+GetImagesByCitizenId -> GetImagesConnectedToCitizenId
+
+GetImagesByClassId -> GetImagesConnectedToClassId
+
+GetImagesByOrganizationId -> GetImagesConnectedToOrganizationId
+
