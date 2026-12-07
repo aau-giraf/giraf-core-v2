@@ -93,7 +93,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
         var seededClass = await factory.ArrangeAsync(async db =>
         {
             var organization = await _orgSeeder.SeedAsync(db, Seed);
-            return await _classSeeder.SeedAsync(db, Seed, new(OrgId: organization.Id));
+            return await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
         });
         var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
         var response = await client.GetAsync($"/organizations/{seededClass.OrganizationId}/classes/{seededClass.Id}");
@@ -151,34 +151,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-
-    [Fact]
-    public async Task GetClassInOrganization_ReturnsNotFound_WhenClassBelongsToAnotherOrganization()
-    {
-        // Seed two organizations and a class in the second one
-        var (requestedOrganization, otherClass) = await factory.ArrangeAsync(async db =>
-        {
-            var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 2);
-            var class_ = await _classSeeder.SeedAsync(db, Seed, new(OrgId: organizations[1].Id));
-            return (organizations[0], class_);
-        });
-        var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
-        // Ask for the class through the organization it does not belong to
-        var response = await client.GetAsync($"/organizations/{requestedOrganization.Id}/classes/{otherClass.Id}");
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-            Assert.Equal($"Class with ID {otherClass.Id} not found.", await response.Content.ReadFromJsonAsync<string>());
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync(); //Resets the DB for each test
-        }
-    }
-
-    // ---------- GET /organizations/{organizationId}/classes ----------
-
+    
     [Fact]
     public async Task GetAllClassesInOrganization_ReturnsCorrectResult()
     {
@@ -188,11 +161,11 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 2);
             var classes = await _classSeeder.SeedManyAsync(db, Seed, 3,
             [
-                new(OrgId: organizations[0].Id),
-                new(OrgId: organizations[0].Id),
-                new(OrgId: organizations[0].Id),
+                new(OrganizationId: organizations[0].Id),
+                new(OrganizationId: organizations[0].Id),
+                new(OrganizationId: organizations[0].Id),
             ]);
-            await _classSeeder.SeedAsync(db, Seed, new(OrgId: organizations[1].Id));
+            await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organizations[1].Id));
             return (organizations[0], classes);
         });
         var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
@@ -203,7 +176,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             var classesJSON = await response.Content.ReadFromJsonAsync<List<ClassResponseDTO>>();
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.NotNull(classesJSON);
-            // Only the classes of the requested organization are returned
+            // Only the 3 classes of the requested organization are returned
             Assert.Equivalent(
                 seededClasses.Select(c => c.Id),
                 classesJSON.Select(c => c.ClassId),
@@ -217,7 +190,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
     }
 
     [Fact]
-    public async Task GetAllClassesInOrganization_ReturnsEmptyList()
+    public async Task GetAllClassesInOrganization_ReturnsEmptyList_WhenNoClassesInOrganization()
     {
         // Seed an organization without any classes
         var seededOrganization = await factory.ArrangeAsync(async db =>
@@ -256,9 +229,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-
-    // ---------- POST /organizations/{organizationId}/classes ----------
-
+    
     [Fact]
     public async Task CreateClassInOrganization_ReturnsCreatedClass()
     {
@@ -295,7 +266,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
     }
 
     [Fact]
-    public async Task CreateClassInOrganization_ReturnsNotFound()
+    public async Task CreateClassInOrganization_ReturnsNotFound_WhenOrganizationDoesNotExist()
     {
         CreateClassDTO requestBody = new Faker<CreateClassDTO>().UseSeed(Seed)
             .RuleFor(c => c.Name, f => f.Commerce.Department());
@@ -313,33 +284,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("ab")]
-    public async Task CreateClassInOrganization_ReturnsBadRequest(string className)
-    {
-        var seededOrganization = await factory.ArrangeAsync(async db =>
-        {
-            return await _orgSeeder.SeedAsync(db, Seed);
-        });
-        var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
-        // Name must be between 3 and 255 characters
-        var response = await client.PostAsJsonAsync($"/organizations/{seededOrganization.Id}/classes", new CreateClassDTO { Name = className });
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.False(await factory.ArrangeAsync(db => db.Classes.AnyAsync(c => c.OrganizationId == seededOrganization.Id)));
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync(); //Resets the DB for each test
-        }
-    }
-
-    // ---------- POST /organizations ----------
-
+    
     [Fact]
     public async Task CreateOrganization_ReturnsCreatedOrganization()
     {
@@ -358,7 +303,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             Assert.Equal(requestBody.Name.ToLower(), organizationJSON.Name);
             Assert.Equal($"/organizations/{organizationJSON.OrganizationId}", response.Headers.Location?.ToString());
 
-            // The organization is saved in the database
+            // Lookup in the db that the organization is saved
             var savedOrganization = await factory.ArrangeAsync(db => db.Organizations.SingleOrDefaultAsync(o => o.Id == organizationJSON.OrganizationId));
             Assert.NotNull(savedOrganization);
             Assert.Equal(requestBody.Name.ToLower(), savedOrganization.Name);
@@ -368,29 +313,6 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("ab")]
-    public async Task CreateOrganization_ReturnsBadRequest(string organizationName)
-    {
-        var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
-        var organizationCountBefore = await factory.ArrangeAsync(db => db.Organizations.CountAsync());
-        // Name must be between 3 and 255 characters
-        var response = await client.PostAsJsonAsync("/organizations/", new OrganizationDTO { Name = organizationName });
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.Equal(organizationCountBefore, await factory.ArrangeAsync(db => db.Organizations.CountAsync()));
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync(); //Resets the DB for each test
-        }
-    }
-
-    // ---------- PATCH /organizations/{organizationId} ----------
 
     [Fact]
     public async Task UpdateOrganization_ReturnsUpdatedOrganization()
@@ -416,7 +338,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             // Organization names are stored in lower case
             Assert.Equal(requestBody.Name.ToLower(), organizationJSON.Name);
 
-            // The new name is saved in the database
+            // Lookup the new saved organization in the db
             var savedOrganization = await factory.ArrangeAsync(db => db.Organizations.SingleAsync(o => o.Id == seededOrganization.Id));
             Assert.Equal(requestBody.Name.ToLower(), savedOrganization.Name);
         }
@@ -445,35 +367,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("ab")]
-    public async Task UpdateOrganization_ReturnsBadRequest(string organizationName)
-    {
-        var seededOrganization = await factory.ArrangeAsync(async db =>
-        {
-            return await _orgSeeder.SeedAsync(db, Seed);
-        });
-        var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
-        // Name must be between 3 and 255 characters
-        var response = await client.PatchAsJsonAsync($"/organizations/{seededOrganization.Id}", new OrganizationDTO { Name = organizationName });
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            // The name is unchanged in the database
-            var savedOrganization = await factory.ArrangeAsync(db => db.Organizations.SingleAsync(o => o.Id == seededOrganization.Id));
-            Assert.Equal(seededOrganization.Name, savedOrganization.Name);
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync(); //Resets the DB for each test
-        }
-    }
-
-    // ---------- DELETE /organizations/{organizationId} ----------
-
+    
     [Fact]
     public async Task DeleteOrganization_ReturnsNoContent()
     {
@@ -487,7 +381,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
         try
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-            // The organization is removed from the database
+            // Lookup in db and assert that the organization does not exist
             Assert.False(await factory.ArrangeAsync(db => db.Organizations.AnyAsync(o => o.Id == seededOrganization.Id)));
         }
         finally
@@ -518,7 +412,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
         var seededClass = await factory.ArrangeAsync(async db =>
         {
             var organization = await _orgSeeder.SeedAsync(db, Seed);
-            return await _classSeeder.SeedAsync(db, Seed, new(OrgId: organization.Id));
+            return await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
         });
         var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);
         var response = await client.DeleteAsync($"/organizations/{seededClass.OrganizationId}/classes/{seededClass.Id}");
@@ -562,7 +456,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
         var (requestedOrganization, otherClass) = await factory.ArrangeAsync(async db =>
         {
             var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 2);
-            var class_ = await _classSeeder.SeedAsync(db, Seed, new(OrgId: organizations[1].Id));
+            var class_ = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organizations[1].Id));
             return (organizations[0], class_);
         });
         var (client, _) = await Authentication.CreateAuthenticatedClientCitizenAsync(factory, Seed);

@@ -33,7 +33,7 @@ internal static class Authentication
         var seededUser = await factory.ArrangeAsync(async db =>
         {
             var organization = await new OrganizationSeeder().SeedAsync(db, seed);
-            var seededClass = await new ClassSeeder().SeedAsync(db, seed, new ClassOptions(OrgId: organization.Id));
+            var seededClass = await new ClassSeeder().SeedAsync(db, seed, new ClassOptions(OrganizationId: organization.Id));
             return await new UserSeeder().SeedAsync(db, seed, new UserOptions(ClassId: seededClass.Id, Type: UserType.Citizen));
         });
 
