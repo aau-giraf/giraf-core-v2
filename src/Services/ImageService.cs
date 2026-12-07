@@ -26,6 +26,9 @@ public class ImageService(AppDbContext db)
         return imagesDTO;
     }
 
+    // Record used to check image access
+    public record CitizenInfo(int CitizenId, int ClassId, int OrganizationId);
+
     private ImageResponseDTO ConvertImageToResponseDTO(Image image)
     {
         return new ImageResponseDTO
@@ -37,29 +40,16 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser)
+    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser)
     {
         var image = await _db.Images.FirstOrDefaultAsync(i => i.TicketId == ticketId);
 
         if (image == null)
             return TypedResults.NotFound($"Image could not be found based in ID: {ticketId}");
 
-        var userIdClaim = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var accessResult = await CheckImageAccess(currentUser, image);
 
-        if (userIdClaim is null)
-            return TypedResults.NotFound($"The user's ID could not be found from the JWT: {userIdClaim}");
-
-        var userId = int.Parse(userIdClaim);
-
-        if (image.CitizenId is not null && userId != image.CitizenId)
-        {
-            return TypedResults.Problem(
-                detail: "Supplied user ID does not match image's user ID!",
-                statusCode: StatusCodes.Status403Forbidden
-            );
-        }
-
-        return TypedResults.Ok(ConvertImageToResponseDTO(image));
+        return accessResult.Result is ProblemHttpResult problem ? problem : TypedResults.Ok(ConvertImageToResponseDTO(image));
     }
 
     public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int citizenId)
@@ -170,7 +160,7 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> CreateImageAsync(PostImageRequestDTO imageRequest)
+    public async Task<Results<Ok<CreateImageResponseDTO>, NotFound<string>>> CreateImageAsync(PostImageRequestDTO imageRequest)
     {
         var stringPath = await StoreImageAsync(imageRequest.File);
 
@@ -194,7 +184,19 @@ public class ImageService(AppDbContext db)
         _db.Images.Add(image);
         await _db.SaveChangesAsync();
 
-        return await GetImageByIdAsync(image.Id);
+        return TypedResults.Ok(new CreateImageResponseDTO
+        {
+            ImageId = image.Id,
+            TitleDa = image.TitleDa,
+            TitleEn = image.TitleEn,
+            Base64File = Convert.ToBase64String(File.ReadAllBytes(image.Path)),
+            OrganizationId = image.OrganizationId,
+            CitizenId = image.CitizenId ?? null,
+            ClassId = image.ClassId ?? null,
+            Path = image.Path,
+            CreatedAt = image.CreatedAt,
+            OriginApp = image.OriginApp
+        });
     }
 
     // Service for foodplanner/vta to call after they have generated an image using the AI-backend
@@ -233,16 +235,84 @@ public class ImageService(AppDbContext db)
         return path;
     }
 
-    private static async Task<ProblemHttpResult, bool> Testad(int userId, Image image)
+    private async Task<Results<Ok, ProblemHttpResult>> CheckImageAccess(ClaimsPrincipal currentUser, Image image)
     {
-        if (image.CitizenId is null)
+        // Foodplanner is visible to everyone.
+        if (image.OriginApp == OriginApp.Foodplanner) return TypedResults.Ok();
+
+        var userIdClaim = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (userIdClaim is null)
+            return TypedResults.Problem(
+                detail: "The user's ID could not be found from the JWT",
+                statusCode: StatusCodes.Status404NotFound
+            );
+
+        var userId = int.Parse(userIdClaim);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        if (user is null)
         {
             return TypedResults.Problem(
-                detail: "Supplied user ID does not match image's user ID!",
-                statusCode: StatusCodes.Status403Forbidden
+                detail: $"Supplied user ID could not be found. User ID: {userId}",
+                statusCode: StatusCodes.Status404NotFound
             );
         }
 
-        return true;
+        List<int> userIds = user switch
+        {
+            // if citizen, use as is.
+            Citizen citizen => [citizen.Id],
+
+            // if non citizen, find citizens based on guardianship
+            NonCitizen nonCitizen => await _db.Guardianships
+                .Where(g => g.GuardianId == nonCitizen.Id)
+                .Select(g => g.CitizenId)
+                .ToListAsync(),
+
+            _ => []
+        };
+
+        if (userIds.Count == 0)
+            return TypedResults.Problem(
+                detail: $"Supplied user ID did not result in any citizen IDs: {userId}",
+                statusCode: StatusCodes.Status404NotFound
+            );
+
+
+        List<CitizenInfo> citizensInfo = await _db.Citizens
+            .AsNoTracking()
+            .Where(c => userIds.Contains(c.Id))
+            .Where(c => c.Class != null)
+            .Select(c => new CitizenInfo(
+                c.Id,
+                c.ClassId,
+                c.Class!.OrganizationId
+            ))
+            .ToListAsync();
+
+        foreach (CitizenInfo ci in citizensInfo)
+        {
+            // Citizen specific image
+            if (image.CitizenId is not null && image.CitizenId == ci.CitizenId)
+            {
+                return TypedResults.Ok();
+            }
+            // Image is assigned to citizen's class
+            else if (image.ClassId is not null && image.ClassId != ci.ClassId)
+            {
+                return TypedResults.Ok();
+            }
+            // Image is assigned to citizen's organization
+            else if (image.OrganizationId != ci.OrganizationId)
+            {
+                return TypedResults.Ok();
+            }
+        }
+
+        return TypedResults.Problem(
+            detail: $"User ID: {userId} does not have access to this image!",
+            statusCode: StatusCodes.Status403Forbidden
+        );
     }
 }
