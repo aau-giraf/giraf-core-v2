@@ -1,3 +1,5 @@
+namespace giraf_core_v2.Tests.DTOs;
+
 public class ValidEmailAttributeTest(ITestOutputHelper output) : TestBase(output)
 {
     [Theory]

@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+namespace giraf_core_v2.Tests.DTOs;
+
 public class UpdatePasswordDTOTest(ITestOutputHelper output) : TestBase(output)
 {
     [Theory]
@@ -8,7 +10,7 @@ public class UpdatePasswordDTOTest(ITestOutputHelper output) : TestBase(output)
     [InlineData("Password1", "password1")]
     public void Validate_PassesWhenPasswordsAreDifferent(string oldPassword, string newPassword)
     {
-        var dto = new UpdatePasswordDTO
+        var dto = new UpdatePasswordRequestDTO
         {
             OldPassword = oldPassword,
             NewPassword = newPassword
@@ -22,12 +24,12 @@ public class UpdatePasswordDTOTest(ITestOutputHelper output) : TestBase(output)
     [InlineData("æøå!#%&/()")]
     public void Validate_FailsWhenPasswordsAreEqual(string password)
     {
-        var dto = new UpdatePasswordDTO
+        var dto = new UpdatePasswordRequestDTO
         {
             OldPassword = password,
             NewPassword = password
         };
         var result = Assert.Single(dto.Validate(new ValidationContext(dto)));
-        Assert.Contains(nameof(UpdatePasswordDTO.NewPassword), result.MemberNames);
+        Assert.Contains(nameof(UpdatePasswordRequestDTO.NewPassword), result.MemberNames);
     }
 }

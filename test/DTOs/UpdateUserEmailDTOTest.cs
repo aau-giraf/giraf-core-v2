@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 using ValidationResult = System.ComponentModel.DataAnnotations.ValidationResult;
 
+namespace giraf_core_v2.Tests.DTOs;
+
 public class UpdateUserEmailDTOTest(ITestOutputHelper output) : TestBase(output)
 {
     // Runs both the attributes and Validate(), like ASP.NET does
