@@ -10,27 +10,27 @@ public static class OrganizationEndpoints
         var group = application.MapGroup("/organizations").RequireAuthorization();
 
         // TODO: Add role requirements
-        group.MapGet("/", GetAllOrganizations);
-        group.MapGet("/{organizationId:int}", GetOrganizationById);
-        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganization);
-        group.MapGet("/{organizationId:int}/classes", GetAllClassesInOrganization);
-        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganization);
-        group.MapPost("/", CreateOrganization);
+        group.MapGet("/", GetAllOrganizationsAsync);
+        group.MapGet("/{organizationId:int}", GetOrganizationByIdAsync);
+        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganizationAsync);
+        group.MapGet("/{organizationId:int}/classes", GetAllClassesInOrganizationAsync);
+        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganizationAsync);
+        group.MapPost("/", CreateOrganizationAsync);
         // group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", AddRoleToUser); // Split into two, one for guardianships and one for teacher/emloyees
-        group.MapPatch("/{organizationId:int}", UpdateOrganization);
+        group.MapPatch("/{organizationId:int}", UpdateOrganizationAsync);
         // group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteRoleFromUser);
-        group.MapDelete("/{organizationId:int}", DeleteOrganization);
-        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganization);
+        group.MapDelete("/{organizationId:int}", DeleteOrganizationAsync);
+        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganizationAsync);
     }
 
-    private static async Task<Ok<List<OrganizationResponseDTO>>> GetAllOrganizations(OrganizationService organizationService)
+    private static async Task<Ok<List<OrganizationResponseDTO>>> GetAllOrganizationsAsync(OrganizationService organizationService)
     {
         List<OrganizationResponseDTO> organizations = await organizationService.GetAllOrganizationsAsync();
 
         return TypedResults.Ok(organizations);
     }
 
-    private static async Task<Results<Ok<OrganizationResponseDTO>, NotFound<string>, InternalServerError>> GetOrganizationById(int organizationId, OrganizationService organizationService)
+    private static async Task<Results<Ok<OrganizationResponseDTO>, NotFound<string>, InternalServerError>> GetOrganizationByIdAsync(int organizationId, OrganizationService organizationService)
     {
         (OrganizationServiceResult, OrganizationResponseDTO?) response = await organizationService.GetOrganizationByIdAsync(organizationId);
 
@@ -42,7 +42,7 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<Ok<ClassResponseDTO>, NotFound<string>, InternalServerError>> GetClassInOrganization(int organizationId, int classId, OrganizationService organizationService)
+    private static async Task<Results<Ok<ClassResponseDTO>, NotFound<string>, InternalServerError>> GetClassInOrganizationAsync(int organizationId, int classId, OrganizationService organizationService)
     {
         (OrganizationServiceResult, ClassResponseDTO?) response = await organizationService.GetClassInOrganizationAsync(organizationId, classId);
 
@@ -55,14 +55,14 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<Ok<List<ClassResponseDTO>>, NotFound<string>>> GetAllClassesInOrganization(int organizationId, OrganizationService organizationService)
+    private static async Task<Results<Ok<List<ClassResponseDTO>>, NotFound<string>>> GetAllClassesInOrganizationAsync(int organizationId, OrganizationService organizationService)
     {
         (OrganizationServiceResult result, List<ClassResponseDTO> classResponseDtoList) response = await organizationService.GetAllClassesInOrganizationAsync(organizationId);
 
         return response.result == OrganizationServiceResult.OrganizationNotFound ? TypedResults.NotFound($"Organization with ID {organizationId} not found.") : TypedResults.Ok(response.classResponseDtoList);
     }
 
-    private static async Task<Results<Created<ClassResponseDTO>, NotFound<string>, Conflict<string>, InternalServerError>> CreateClassInOrganization([FromBody] CreateClassDTO createClassDto, int organizationId, OrganizationService organizationService)
+    private static async Task<Results<Created<ClassResponseDTO>, NotFound<string>, Conflict<string>, InternalServerError>> CreateClassInOrganizationAsync([FromBody] CreateClassDTO createClassDto, int organizationId, OrganizationService organizationService)
     {
         (OrganizationServiceResult, ClassResponseDTO?) response = await organizationService.CreateClassInOrganizationAsync(createClassDto, organizationId);
 
@@ -74,7 +74,7 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<Created<OrganizationResponseDTO>, Conflict<string>, InternalServerError>> CreateOrganization([FromBody] OrganizationDTO createOrganizationDto, OrganizationService organizationService)
+    private static async Task<Results<Created<OrganizationResponseDTO>, Conflict<string>, InternalServerError>> CreateOrganizationAsync([FromBody] OrganizationDTO createOrganizationDto, OrganizationService organizationService)
     {
         (OrganizationServiceResult, OrganizationResponseDTO?) response = await organizationService.CreateOrganizationAsync(createOrganizationDto);
 
@@ -99,7 +99,12 @@ public static class OrganizationEndpoints
     //     };
     // }
 
-    private static async Task<Results<Ok<OrganizationResponseDTO>, NotFound<string>, InternalServerError>> UpdateOrganization([FromBody] OrganizationDTO updateOrganizationDto, int organizationId, OrganizationService organizationService)
+    // Create employee role
+    // Delete employee role
+    // Create guardianship
+    // Delete guardianship
+
+    private static async Task<Results<Ok<OrganizationResponseDTO>, NotFound<string>, InternalServerError>> UpdateOrganizationAsync([FromBody] OrganizationDTO updateOrganizationDto, int organizationId, OrganizationService organizationService)
     {
         (OrganizationServiceResult, OrganizationResponseDTO?) response = await organizationService.UpdateOrganizationAsync(updateOrganizationDto, organizationId);
 
@@ -125,7 +130,7 @@ public static class OrganizationEndpoints
     //     };
     // }
 
-    private static async Task<Results<NoContent, InternalServerError>> DeleteOrganization(int organizationId, OrganizationService organizationService)
+    private static async Task<Results<NoContent, InternalServerError>> DeleteOrganizationAsync(int organizationId, OrganizationService organizationService)
     {
         OrganizationServiceResult response = await organizationService.DeleteOrganizationAsync(organizationId);
 
@@ -137,13 +142,14 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<NoContent, InternalServerError>> DeleteClassInOrganization(int organizationId, int classId, OrganizationService organizationService)
+    private static async Task<Results<NoContent, NotFound<string>, InternalServerError>> DeleteClassInOrganizationAsync(int organizationId, int classId, OrganizationService organizationService)
     {
         OrganizationServiceResult response = await organizationService.DeleteClassInOrganizationAsync(organizationId, classId);
 
         return response switch
         {
-            OrganizationServiceResult.ClassNotFound => TypedResults.NoContent(),
+            OrganizationServiceResult.OrganizationNotFound => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
+            OrganizationServiceResult.ClassNotFound or
             OrganizationServiceResult.Success => TypedResults.NoContent(),
             _ => TypedResults.InternalServerError(),
         };

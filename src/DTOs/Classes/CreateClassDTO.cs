@@ -9,6 +9,6 @@ namespace giraf_core_v2.DTOs.Organizations;
 public class CreateClassDTO
 {
     [Required]
-    [Length(3, 255)]
+    [Length(1, 255)]
     public required string Name { get; set; }
 }

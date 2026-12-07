@@ -12,7 +12,7 @@ public class ClassResponseDTO
     public required int ClassId { get; set; }
 
     [Required]
-    [Length(3, 255)]
+    [Length(1, 255)]
     public required string Name { get; set; }
 
     [Required]

@@ -257,6 +257,13 @@ public class OrganizationService(AppDbContext db)
 
     public async Task<OrganizationServiceResult> DeleteClassInOrganizationAsync(int organizationId, int classId)
     {
+        bool organizationExists = await _db.Organizations.AnyAsync(o => o.Id == organizationId);
+
+        if (!organizationExists)
+        {
+            return OrganizationServiceResult.OrganizationNotFound;
+        }
+
         Class? organizationClass = await _db.Classes.FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == classId);
 
         if (organizationClass is null)
