@@ -16,9 +16,9 @@ public static class OrganizationEndpoints
         group.MapGet("/{organizationId:int}/classes", GetAllClassesInOrganization);
         group.MapPost("/{organizationId:int}/classes", CreateClassInOrganization);
         group.MapPost("/", CreateOrganization);
-        group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", AddRoleToUser);
+        // group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", AddRoleToUser); // Split into two, one for guardianships and one for teacher/emloyees
         group.MapPatch("/{organizationId:int}", UpdateOrganization);
-        group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteRoleFromUser);
+        // group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteRoleFromUser);
         group.MapDelete("/{organizationId:int}", DeleteOrganization);
         group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganization);
     }
@@ -85,19 +85,19 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<NotFound<string>, Conflict<string>, Created<UserRoleResponseDTO>, InternalServerError>> AddRoleToUser(int organizationId, int nonCitizenId, RoleType role, OrganizationService organizationService)
-    {
-        (OrganizationServiceResult, UserRoleResponseDTO?) response = await organizationService.AddRoleToUserAsync(organizationId, nonCitizenId, role);
+    // private static async Task<Results<NotFound<string>, Conflict<string>, Created<UserRoleResponseDTO>, InternalServerError>> AddRoleToUser(int organizationId, int nonCitizenId, RoleType role, OrganizationService organizationService)
+    // {
+    //     (OrganizationServiceResult, UserRoleResponseDTO?) response = await organizationService.AddRoleToUserAsync(organizationId, nonCitizenId, role);
 
-        return response switch
-        {
-            (OrganizationServiceResult.UserNotFound, null) => TypedResults.NotFound($"User with ID {nonCitizenId} not found."),
-            (OrganizationServiceResult.OrganizationNotFound, null) => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
-            (OrganizationServiceResult.UserRoleAlreadyExists, null) => TypedResults.Conflict($"Target user already has the proposed role."),
-            (OrganizationServiceResult.Success, UserRoleResponseDTO userRoleResponseDto) => TypedResults.Created($"/organizations/{organizationId}/members/{nonCitizenId}/{role}", userRoleResponseDto),
-            _ => TypedResults.InternalServerError(),
-        };
-    }
+    //     return response switch
+    //     {
+    //         (OrganizationServiceResult.UserNotFound, null) => TypedResults.NotFound($"User with ID {nonCitizenId} not found."),
+    //         (OrganizationServiceResult.OrganizationNotFound, null) => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
+    //         (OrganizationServiceResult.UserRoleAlreadyExists, null) => TypedResults.Conflict($"Target user already has the proposed role."),
+    //         (OrganizationServiceResult.Success, UserRoleResponseDTO userRoleResponseDto) => TypedResults.Created($"/organizations/{organizationId}/members/{nonCitizenId}/{role}", userRoleResponseDto),
+    //         _ => TypedResults.InternalServerError(),
+    //     };
+    // }
 
     private static async Task<Results<Ok<OrganizationResponseDTO>, NotFound<string>, InternalServerError>> UpdateOrganization([FromBody] OrganizationDTO updateOrganizationDto, int organizationId, OrganizationService organizationService)
     {
@@ -111,19 +111,19 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<NoContent, NotFound<string>, InternalServerError>> DeleteRoleFromUser(int organizationId, int nonCitizenId, RoleType role, OrganizationService organizationService)
-    {
-        OrganizationServiceResult response = await organizationService.DeleteUserRoleAsync(organizationId, nonCitizenId, role);
+    // private static async Task<Results<NoContent, NotFound<string>, InternalServerError>> DeleteRoleFromUser(int organizationId, int nonCitizenId, RoleType role, OrganizationService organizationService)
+    // {
+    //     OrganizationServiceResult response = await organizationService.DeleteUserRoleAsync(organizationId, nonCitizenId, role);
 
-        return response switch
-        {
-            OrganizationServiceResult.UserNotFound => TypedResults.NotFound($"User with ID {nonCitizenId} not found."),
-            OrganizationServiceResult.OrganizationNotFound => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
-            OrganizationServiceResult.UserRoleNotFound => TypedResults.NoContent(),
-            OrganizationServiceResult.Success => TypedResults.NoContent(),
-            _ => TypedResults.InternalServerError(),
-        };
-    }
+    //     return response switch
+    //     {
+    //         OrganizationServiceResult.UserNotFound => TypedResults.NotFound($"User with ID {nonCitizenId} not found."),
+    //         OrganizationServiceResult.OrganizationNotFound => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
+    //         OrganizationServiceResult.UserRoleNotFound => TypedResults.NoContent(),
+    //         OrganizationServiceResult.Success => TypedResults.NoContent(),
+    //         _ => TypedResults.InternalServerError(),
+    //     };
+    // }
 
     private static async Task<Results<NoContent, InternalServerError>> DeleteOrganization(int organizationId, OrganizationService organizationService)
     {

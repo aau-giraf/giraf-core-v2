@@ -1,4 +1,4 @@
-
+namespace giraf_core_v2.Tests.Services;
 
 public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output)
 {
@@ -11,7 +11,7 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
     {
         await using var db = CreateDbContext();
 
-        List<Organization> organizations = await _orgSeeder.SeedManyAsync(db, 3, Seed);
+        List<Organization> organizations = await _orgSeeder.SeedManyAsync(db, Seed, 3);
 
         var service = new OrganizationService(db);
 
@@ -140,7 +140,7 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
         var (result, list) = await service.GetAllClassesInOrganizationAsync(123);
 
         Assert.Empty(list);
-        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
     }
 
     [Fact]
@@ -151,12 +151,12 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
         Organization organization = await _orgSeeder.SeedAsync(db, Seed);
 
         List<ClassOptions> options = [
-            new(ClassName: "1.A", OrgId: organization.Id),
-            new(ClassName: "2.B", OrgId: organization.Id),
-            new(ClassName: "1.B", OrgId: organization.Id+1)
+            new(ClassName: "1.A", OrganizationId: organization.Id),
+            new(ClassName: "2.B", OrganizationId: organization.Id),
+            new(ClassName: "1.B", OrganizationId: organization.Id+1)
         ];
 
-        List<Class> organizationClass = await _classSeeder.SeedManyAsync(db, 3, Seed, options);
+        List<Class> organizationClass = await _classSeeder.SeedManyAsync(db, Seed, 3, options);
 
         var service = new OrganizationService(db);
 
@@ -178,12 +178,12 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         var service = new OrganizationService(db);
 
-        CreateClassDTO createClassDto = new() { Name = "5.A" };
+        CreateClassDTO createClassDto = new() { Name = "5.a" };
 
         var (result, organizationClass) = await service.CreateClassInOrganizationAsync(createClassDto, organization.Id);
 
         Assert.NotNull(organizationClass);
-        Assert.Equal("5.A", organizationClass.Name);
+        Assert.Equal("5.a", organizationClass.Name);
         Assert.Equal(OrganizationServiceResult.Success, result);
     }
 

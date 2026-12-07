@@ -147,46 +147,46 @@ public class OrganizationService(AppDbContext db)
         });
     }
 
-    public async Task<(OrganizationServiceResult, UserRoleResponseDTO?)> AddRoleToUserAsync(int organizationId, int nonCitizenId, RoleType role)
-    {
-        // TODO: Husk Abtins nye rolle ting.
+    // public async Task<(OrganizationServiceResult, UserRoleResponseDTO?)> AddRoleToUserAsync(int organizationId, int nonCitizenId, RoleType role)
+    // {
+    //     // TODO: Husk Abtins nye rolle ting.
 
-        // Ensure target user exists.
-        if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
-        {
-            return (OrganizationServiceResult.UserNotFound, null);
-        }
+    //     // Ensure target user exists.
+    //     if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
+    //     {
+    //         return (OrganizationServiceResult.UserNotFound, null);
+    //     }
 
-        // Ensure that the specified organization exists.
-        if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
-        {
-            return (OrganizationServiceResult.OrganizationNotFound, null);
-        }
+    //     // Ensure that the specified organization exists.
+    //     if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
+    //     {
+    //         return (OrganizationServiceResult.OrganizationNotFound, null);
+    //     }
 
-        UserRole newUserRole = new()
-        {
-            NonCitizenId = nonCitizenId,
-            Role = role,
-            OrganizationId = organizationId
-        };
+    //     UserRole newUserRole = new()
+    //     {
+    //         NonCitizenId = nonCitizenId,
+    //         Role = role,
+    //         OrganizationId = organizationId
+    //     };
 
-        try
-        {
-            _db.UserRoles.Add(newUserRole);
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
-        {
-            return (OrganizationServiceResult.UserRoleAlreadyExists, null);
-        }
+    //     try
+    //     {
+    //         _db.UserRoles.Add(newUserRole);
+    //         await _db.SaveChangesAsync();
+    //     }
+    //     catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+    //     {
+    //         return (OrganizationServiceResult.UserRoleAlreadyExists, null);
+    //     }
 
-        return (OrganizationServiceResult.Success, new UserRoleResponseDTO
-        {
-            NonCitizenId = newUserRole.NonCitizenId,
-            Role = newUserRole.Role,
-            OrganizationId = newUserRole.OrganizationId
-        });
-    }
+    //     return (OrganizationServiceResult.Success, new UserRoleResponseDTO
+    //     {
+    //         NonCitizenId = newUserRole.NonCitizenId,
+    //         Role = newUserRole.Role,
+    //         OrganizationId = newUserRole.OrganizationId
+    //     });
+    // }
 
     public async Task<(OrganizationServiceResult, OrganizationResponseDTO?)> UpdateOrganizationAsync(OrganizationDTO updateOrganizationDto, int organizationId)
     {
@@ -209,36 +209,36 @@ public class OrganizationService(AppDbContext db)
         });
     }
 
-    public async Task<OrganizationServiceResult> DeleteUserRoleAsync(int organizationId, int nonCitizenId, RoleType role)
-    {
-        // Ensure that the target user exists.
-        if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
-        {
-            return OrganizationServiceResult.UserNotFound;
-        }
+    // public async Task<OrganizationServiceResult> DeleteUserRoleAsync(int organizationId, int nonCitizenId, RoleType role)
+    // {
+    //     // Ensure that the target user exists.
+    //     if (!await _db.NonCitizens.AnyAsync(nc => nc.Id == nonCitizenId))
+    //     {
+    //         return OrganizationServiceResult.UserNotFound;
+    //     }
 
-        // Ensure that the specified organization exists.
-        if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
-        {
-            return OrganizationServiceResult.OrganizationNotFound;
-        }
+    //     // Ensure that the specified organization exists.
+    //     if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
+    //     {
+    //         return OrganizationServiceResult.OrganizationNotFound;
+    //     }
 
-        // Find the user role to remove.
-        UserRole? userRole = await _db.UserRoles.FirstOrDefaultAsync(ur =>
-            ur.NonCitizenId == nonCitizenId &&
-            ur.OrganizationId == organizationId &&
-            ur.Role == role);
+    //     // Find the user role to remove.
+    //     UserRole? userRole = await _db.UserRoles.FirstOrDefaultAsync(ur =>
+    //         ur.NonCitizenId == nonCitizenId &&
+    //         ur.OrganizationId == organizationId &&
+    //         ur.Role == role);
 
-        if (userRole is null)
-        {
-            return OrganizationServiceResult.UserRoleNotFound;
-        }
+    //     if (userRole is null)
+    //     {
+    //         return OrganizationServiceResult.UserRoleNotFound;
+    //     }
 
-        _db.UserRoles.Remove(userRole);
-        await _db.SaveChangesAsync(); // TODO: try/catch, user og org kunne være slettet
+    //     _db.UserRoles.Remove(userRole);
+    //     await _db.SaveChangesAsync(); // TODO: try/catch, user og org kunne være slettet
 
-        return OrganizationServiceResult.Success;
-    }
+    //     return OrganizationServiceResult.Success;
+    // }
 
     public async Task<OrganizationServiceResult> DeleteOrganizationAsync(int organizationId)
     {

@@ -11,8 +11,8 @@ public class Organization
     //Navigational property: the classes belonging to the organization
     public ICollection<Class> Classes { get; } = [];
 
-    //Navigational property: user roles related to the organization
-    public ICollection<UserRole> UserRoles { get; } = [];
+    //Navigational property: employee roles related to the organization
+    public ICollection<EmployeeRole> EmployeeRoles { get; } = [];
 
     //Navigational property: The images belonging to this organization
     public ICollection<Image> Images { get; } = [];
