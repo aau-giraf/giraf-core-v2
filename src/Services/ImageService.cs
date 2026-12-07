@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,20 +37,27 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageByIdAsync(int id)
+    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser)
     {
-        var image = await _db.Images.FindAsync(id);
+        var image = await _db.Images.FirstOrDefaultAsync(i => i.TicketId == ticketId);
 
         if (image == null)
-            return TypedResults.NotFound($"Image could not be found based in ID: {id}");
+            return TypedResults.NotFound($"Image could not be found based in ID: {ticketId}");
 
-        //         var organizationId = user.FindFirst("OrganizationId")?.Value;
-        //
-        //         if (!int.TryParse(organizationId, out var orgId))
-        //             return TypedResults.Forbid();
-        //
-        //         if (image.OrganizationId != orgId)
-        //             return TypedResults.Forbid();
+        var userIdClaim = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (userIdClaim is null)
+            return TypedResults.NotFound($"The user's ID could not be found from the JWT: {userIdClaim}");
+
+        var userId = int.Parse(userIdClaim);
+
+        if (image.CitizenId is not null && userId != image.CitizenId)
+        {
+            return TypedResults.Problem(
+                detail: "Supplied user ID does not match image's user ID!",
+                statusCode: StatusCodes.Status403Forbidden
+            );
+        }
 
         return TypedResults.Ok(ConvertImageToResponseDTO(image));
     }
@@ -222,5 +231,18 @@ public class ImageService(AppDbContext db)
         await file.CopyToAsync(stream);
 
         return path;
+    }
+
+    private static async Task<ProblemHttpResult, bool> Testad(int userId, Image image)
+    {
+        if (image.CitizenId is null)
+        {
+            return TypedResults.Problem(
+                detail: "Supplied user ID does not match image's user ID!",
+                statusCode: StatusCodes.Status403Forbidden
+            );
+        }
+
+        return true;
     }
 }

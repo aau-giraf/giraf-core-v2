@@ -20,9 +20,9 @@ public static class ImageEndpoints
         group.MapDelete("/{image_id}", DeleteImage);
     }
 
-    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageById(int imageId, ImageService imageService)
+    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> GetImageById(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
     {
-        return await imageService.GetImageByIdAsync(imageId);
+        return await imageService.GetImageByTicketIdAsync(ticketId, currentUser);
     }
 
     // GET images with a specific Citizen id and returns a list with all images
