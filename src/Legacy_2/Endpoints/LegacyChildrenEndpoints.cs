@@ -11,18 +11,10 @@ public static class LegacyChildrenEndpoints
     public static void MapLegacyChildrenEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("legacy/foodplanner/api/Children");
-        //group.MapGet("/GetAllChldrenClasses", ); //Kræver teacher authorization
+
         group.MapGet("/GetChildrenByParentToken", GetChildrenByParentToken);
-        //group.MapGet("/GetChildFromChildId/{id}", ); //Kræver teacher authorization
-        //group.MapGet("/GetParentsByChildId/{childId}", ); //Ligger på "blockedEndpoint"-branch //Mangler endpoint fra Core //FP skal lige finde ud af hvad der skal retuneres
-        //group.MapGet("/GetTeachersByChildId/{childId}", ); //Kræver teacher authorization
-        //group.MapGet("/GetChildrenByTeacherId/{teacherId}", ); //Kræver teacher authorization
-
-        group.MapPost("/AddParentToChild/{citizenId}/parents/{nonCitizenId}",AddParentToChild);
-        //group.MapPost("/AddTeacherToChild/{childId}/teachers/{userId}",); //Kræver teacher authorization
-
+        group.MapPost("/AddParentToChild/{citizenId}/parents/{nonCitizenId}", AddParentToChild);
         group.MapDelete("/RemoveParentFromChild/{childId}/parents/{userId}", RemoveParentFromChild);
-        //group.MapDelete("/RemoveTeacherFromChild/{childId}/teachers/{userId}",); //Kræver teacher authorization
     }
 
     private static async Task<Results<NoContent, NotFound>> RemoveParentFromChild(NonCitizenService nonCitizenService, int childId, int userId)

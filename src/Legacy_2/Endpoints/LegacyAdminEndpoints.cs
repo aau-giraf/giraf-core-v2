@@ -13,15 +13,9 @@ public static class LegacyAdminEndpoints
     {
         var group = app.MapGroup("legacy/foodplanner/api/admin");
 
-        //Alt kræver admin authorization
-
-        //group.MapGet("/GetAllUsers", ); //mangler fra core
-        group.MapGet("/Get/{nonCitizenId}", GetNonCitizen); //MANGLER AUTHORIZATION OG USER ROLE
-        //group.MapGet("/GetAllChildren", ); //mangler fra core
-
-        group.MapPut("/UpdateUser/{userId}", UpdateCurrentUser);
+        group.MapGet("/Get/{nonCitizenId}", GetNonCitizen);
+        group.MapPut("/UpdateUser/{userId}", UpdateUser);
         group.MapPut("/UpdateChild", UpdateChild);
-
         group.MapDelete("/Delete/{nonCitizenId}", DeleteNonCitizen);
     }
 
@@ -41,7 +35,7 @@ public static class LegacyAdminEndpoints
             //Tries to check if string can be parsed to enum. Is not case sensitive. Output enum in variable
             if (Enum.TryParse<LegacyUserRole>(roleString, ignoreCase: true, out LegacyUserRole parsedRole))
             {
-                combinedRole |= parsedRole; //Combines roles with OR ex. Admin | Parent. 
+                combinedRole |= parsedRole; // Combines roles with logical OR: Admin | Parent. 
             }
 
         }
@@ -49,12 +43,9 @@ public static class LegacyAdminEndpoints
         return foodUser == null ? TypedResults.NotFound() : TypedResults.Ok(foodUser);
     }
 
-    private static async Task<Results<BadRequest, NotFound, NoContent>> UpdateCurrentUser(
+    private static async Task<Results<BadRequest, NotFound, NoContent>> UpdateUser(
     NonCitizenService nonCitizenService, [FromBody] LegacyUpdateUserDTO? inputUser, int userId)
     {
-        // TODO: get ID from authentication
-
-
         if (inputUser is null)
         {
             return TypedResults.BadRequest();
@@ -74,9 +65,8 @@ public static class LegacyAdminEndpoints
     private static async Task<Results<NoContent, NotFound>> UpdateChild(CitizenService citizenService, LegacyChildrenDTO childrenDTO)
     {
         GetCitizenDTO? citizen = await citizenService.GetCitizenAsync(childrenDTO.ChildId);
-        if (citizen == null) return TypedResults.NotFound(); // Though this a PUT request on FP's side, it acts as a patch: dont create new child
+        if (citizen == null) return TypedResults.NotFound();
 
-        // FP also updates the child's id (for some reason). That feature has been omitted here
         UpdateCitizenDTO updateCitizenDTO = new()
         {
             Username = citizen.Username, // FP doesn't update username: here it gets set to same value to ensure compatability with Core service method
