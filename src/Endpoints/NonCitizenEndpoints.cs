@@ -19,11 +19,6 @@ public static class NonCitizenEndpoints
         group.MapDelete("/{nonCitizenId}/employeeRoles", DeleteEmployeeRoleAsync);
         group.MapPost("/{nonCitizenId}/employeeRoles", PostEmployeeRoleAsync);
 
-        group.MapGet("/{nonCitizenId}/guardianships", GetGuardianshipsAsync);
-        // No patch - All fields of Guardianship model are without setters. (Use PostGuardianship instead)
-        group.MapDelete("/{nonCitizenId}/guardianships", DeleteGuardianshipAsync);
-        group.MapPost("/{nonCitizenId}/guardianships", PostGuardianshipAsync);
-
     }
 
     private static async Task<Results<Ok<GetNonCitizenResponseDTO>, NotFound>> GetNonCitizenAsync(int nonCitizenId, NonCitizenService nonCitizenService)
@@ -86,30 +81,4 @@ public static class NonCitizenEndpoints
             _ => TypedResults.BadRequest()
         };
     }
-
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound>> GetGuardianshipsAsync(int nonCitizenId, NonCitizenService nonCitizenService)
-    {
-        var guardianships = await nonCitizenService.GetGuardianshipsAsync(nonCitizenId);
-        return guardianships == null ? TypedResults.NotFound() : TypedResults.Ok(guardianships);
-    }
-
-    private static async Task<Results<NoContent, NotFound>> DeleteGuardianshipAsync(int nonCitizenId, [FromBody] GuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
-    {
-        var guardianship = await nonCitizenService.DeleteGuardianshipAsync(nonCitizenId, guardianshipRequest);
-        return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
-    }
-
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
-    {
-        var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
-        return guardianships.Item1 switch
-        {
-            HttpResponseType.NotFound => TypedResults.NotFound(),
-            HttpResponseType.Conflict => TypedResults.Conflict(),
-            HttpResponseType.Ok => TypedResults.Ok(guardianships.Item2),
-            _ => TypedResults.BadRequest()
-        };
-    }
-
-
 }
