@@ -81,16 +81,6 @@ public class UserService(AppDbContext db)
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
         return UserServiceResult.Succes;
-
-        // Return true on successful delete.
-        /* if (await _db.Users.FindAsync(id) is User user)
-        {
-            _db.Users.Remove(user);
-            await _db.SaveChangesAsync();
-            return true;
-        }
-
-        return false; */
     }
 
     public async Task<User?> UpdateCurrentUserAsync(int id, UpdateUserRequestDTO inputUser)

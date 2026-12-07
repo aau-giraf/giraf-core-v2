@@ -275,21 +275,22 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     [Fact]
     public async Task DeleteCitizen_CitizenExists_ReturnsNoContent()
     {
-        var (seededUser, seededClass) = await factory.ArrangeAsync(async db =>
+        var (employee, citizen) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Admin));
             var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, @class);
+
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: @class.Id)]);
+
+            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, users[0].User.Id, RoleType.Admin));
+            return (users[0], users[1]);
         });
 
-        var client = CreateAuthenticatedClient(seededUser.User, RoleType.Admin);
-        var response = await client.DeleteAsync($"/citizens/{seededUser.User.Id}");
+        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
 
-        response.EnsureSuccessStatusCode();
         try
         {
+            var response = await client.DeleteAsync($"/citizens/{citizen.User.Id}");
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         }
         finally
@@ -302,14 +303,17 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     [Fact]
     public async Task DeleteCitizen_CitizenDoesNotExist_ReturnsNotFound()
     {
-        var seededCitizen = await factory.ArrangeAsync(async db =>
+        var (seededUser, seededClass) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.Citizen, ClassId: schoolClass.Id));
+            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
+            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Admin));
+            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return (user, @class);
         });
-        var client = factory.CreateClient();
-        var response = await client.DeleteAsync($"/citizens/{seededCitizen.User.Id + 1}");
+
+        var client = CreateAuthenticatedClient(seededUser.User, RoleType.Admin);
+        var response = await client.DeleteAsync($"/citizens/{seededUser.User.Id + 1}");
 
         try
         {
