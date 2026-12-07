@@ -144,9 +144,7 @@ public class ImageService(AppDbContext db)
         };
 
         _db.Images.Add(image);
-        await _db.SaveChangesAsync();
-
-        image = await _db.Images.FindAsync(image.Id);
+        await _db.SaveChangesAsync(); // try/catch
 
         return image is null ? null : new CreateImageResponseDTO
         {
@@ -163,7 +161,7 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> CreateImagesAsync(PostImageRequestDTO imageRequest)
+    public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>>> CreateImageAsync(PostImageRequestDTO imageRequest)
     {
         var stringPath = await StoreImageAsync(imageRequest.File);
 
@@ -215,7 +213,7 @@ public class ImageService(AppDbContext db)
     private static async Task<string> StoreImageAsync(IFormFile file)
     {
         const string folder = "images";
-        Directory.CreateDirectory(folder);
+        Directory.CreateDirectory(folder); // only creates if it doesn't exist
 
         // gives a unique ID and keeps the extension
         string path = Path.Combine("images", $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}");
