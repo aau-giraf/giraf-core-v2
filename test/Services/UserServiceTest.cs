@@ -6,6 +6,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 {
     private readonly UserSeeder _userSeeder = new();
     private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
     private readonly ClassSeeder _classSeeder = new();
 
     // TODO: add sanitization tests, once sanitization has been made.
@@ -138,14 +139,18 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await _userSeeder.SeedAsync(db, Seed);
-        var user = seededUser.User;
+        var seededUser = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user1 = seededUser[0];
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var user2 = seededUser[1];
 
         var service = new UserService(db);
 
-        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user.Id));
+        var admin = await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: seededUser[0].User.Id, EmployeeRole: RoleType.Admin));
 
-        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == user.Id);
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user2.User.Id));
+
+        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == user2.User.Id);
         Assert.Null(deletedUser);
     }
 
@@ -158,25 +163,25 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         var user1 = seededUsers[0].User;
         var user2 = seededUsers[1].User;
 
-        var organization = await OrganizationSeeder.SeedAsync(db, Seed);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
 
-        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user1.Id, role: RoleType.Admin);
-        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user1.Id, role: RoleType.Employee);
-        await EmployeeRoleSeeder.SeedAsync(db, Seed, organizationId: organization.Id, nonCitizenId: user2.Id, role: RoleType.Employee);
+        await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3,
+          [
+              new(OrganizationId: organization.Id, NonCitizenId: user1.Id, EmployeeRole: RoleType.Admin),
+              new(OrganizationId: organization.Id, NonCitizenId: user1.Id, EmployeeRole: RoleType.Employee),
+              new(OrganizationId: organization.Id, NonCitizenId: user2.Id, EmployeeRole: RoleType.Admin),
+          ]);
 
         var service = new UserService(db);
 
-        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user1.Id));
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(user1.Id, user1.Id));
 
-        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == user1.Id);
-        Assert.Null(deletedUser);
-
-        var remainingUser = await db.Users.SingleOrDefaultAsync(u => u.Id == user2.Id);
-        Assert.NotNull(remainingUser);
+        Assert.Null(await db.Users.SingleOrDefaultAsync(u => u.Id == user1.Id));
+        Assert.NotNull(await db.Users.SingleOrDefaultAsync(u => u.Id == user2.Id));
     }
 
     [Fact]
-    public async Task DeleteCurrentUser_UserDoesNotExist_ReturnsFalse()
+    public async Task DeleteCurrentUser_UserDoesNotExist_ReturnsForbidden()
     {
         await using var db = CreateDbContext();
 
@@ -184,7 +189,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         var seededUser = await _userSeeder.SeedAsync(db, Seed);
         var admin = seededUser.User;
 
-        await EmployeeRoleSeeder.SeedAsync(db, Seed, organization, nonCitizenId: admin.Id, role: RoleType.Admin);
+        await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin));
 
         int nonExistingId = admin.Id + 100;
 
