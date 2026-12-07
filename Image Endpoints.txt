@@ -9,3 +9,4 @@ GetImagesByClassId -> GetImagesConnectedToClassId
 
 GetImagesByOrganizationId -> GetImagesConnectedToOrganizationId
 
+Fix endpoints
