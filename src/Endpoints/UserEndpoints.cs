@@ -48,6 +48,9 @@ public static class UserEndpoints
     private static async Task<Results<BadRequest, NotFound, Ok<User>>> UpdateCurrentUserAsync(
         UserService userService, ClaimsPrincipal currentUser, [FromBody] UpdateUserRequestDTO? inputUser)
     {
+        if (inputUser is null)
+            return TypedResults.BadRequest();
+
         var user = await userService.UpdateCurrentUserAsync(GetCurrentUserIdAsync(currentUser), inputUser);
         return user == null ? TypedResults.NotFound() : TypedResults.Ok(user);
     }

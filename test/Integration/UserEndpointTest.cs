@@ -345,7 +345,8 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         try
         {
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            var user = await response.Content.ReadFromJsonAsync<LoginResponseDTO>();
+            // The endpoint returns LoginResultResponseDTO; the JWT is set as a cookie, not in the body.
+            var user = await response.Content.ReadFromJsonAsync<LoginResultResponseDTO>();
             Assert.NotNull(user);
             Assert.Equal(seededUser.User.FirstName, user.FirstName);
             Assert.Equal(seededUser.User.LastName, user.LastName);
