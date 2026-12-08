@@ -21,7 +21,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         var (seededUser, organization) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var user = await _userSeeder.SeedAsync(db, Seed);
+            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             await _employeeRoleSeeder.SeedAsync(db, Seed, new (organization.Id, user.User.Id, RoleType.Employee));
             return (user, organization);
         });
@@ -66,7 +66,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateCurrentUser_ReturnsUpdatedUser()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         UpdateUserRequestDTO requestBody = new Faker<UpdateUserRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => f.Person.FirstName)
@@ -95,7 +95,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateCurrentUser_ReturnsBadRequest()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(seededUser.User, []));
@@ -115,7 +115,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateUserPassword_ReturnsNoContent()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         UpdatePasswordRequestDTO requestBody = new()
         {
@@ -141,7 +141,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateUserPassword_ReturnsUnauthorized()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         UpdatePasswordRequestDTO requestBody = new()
         {
@@ -167,7 +167,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateUserEmail_ReturnsNoContent()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         UpdateUserEmailDTO requestBody = new()
         {
@@ -194,7 +194,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateUserEmail_ReturnsConflict()
     {
-        var seededUsers = await factory.ArrangeAsync(async db => await _userSeeder.SeedManyAsync(db, Seed, 2));
+        var seededUsers = await factory.ArrangeAsync(async db => await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)]));
 
         UpdateUserEmailDTO requestBody = new()
         {
@@ -221,7 +221,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task UpdateUserEmail_ReturnsBadRequest()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
         UpdateUserEmailDTO requestBody = new()
         {
@@ -251,7 +251,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         var (admin, user) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var users = await _userSeeder.SeedManyAsync(db, Seed, 2);
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)]);
 
             await _employeeRoleSeeder.SeedManyAsync(db, Seed, 2,
               [
@@ -264,7 +264,6 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(admin, [RoleType.Admin]));
         var response = await client.DeleteAsync($"/users/{user.Id}");
 
-        response.EnsureSuccessStatusCode();
         try
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -281,13 +280,14 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         var (employee, user) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var users = await _userSeeder.SeedManyAsync(db, Seed, 2);
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)]);
             await _employeeRoleSeeder.SeedManyAsync(db, Seed, 2,
               [
                   new(OrganizationId: organization.Id, NonCitizenId: users[0].User.Id, EmployeeRole: RoleType.Admin),
                   new(OrganizationId: organization.Id, NonCitizenId: users[1].User.Id, EmployeeRole: RoleType.Employee),
               ]);
-            return (users[0].User, users[1].User);
+            // The employee (not the admin) tries to delete the admin.
+            return (users[1].User, users[0].User);
         });
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(employee, [RoleType.Employee]));
@@ -306,7 +306,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     [Fact]
     public async Task DeleteUser_ReturnsBadRequest()
     {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed));
+        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(seededUser.User, [RoleType.Admin]));
         var response = await client.DeleteAsync($"/users/{seededUser.User.Id}");
@@ -326,7 +326,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     {
         var seededUser = await factory.ArrangeAsync(async db =>
         {
-            var user = await _userSeeder.SeedAsync(db, Seed);
+            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             user.User.Username = user.User.Username.ToLower(); // Login lowercases the username before lookup
             await db.SaveChangesAsync();
             return user;
@@ -362,7 +362,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
     {
         var seededUser = await factory.ArrangeAsync(async db =>
         {
-            var user = await _userSeeder.SeedAsync(db, Seed);
+            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             user.User.Username = user.User.Username.ToLower();
             await db.SaveChangesAsync();
             return user;

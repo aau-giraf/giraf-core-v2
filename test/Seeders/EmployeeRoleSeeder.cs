@@ -35,6 +35,6 @@ internal class EmployeeRoleSeeder : Seeder<EmployeeRole, EmployeeRoleOptions>
             .UseSeed(seed)
             .RuleFor(employeeRole => employeeRole.NonCitizenId, f => options is not null && options.NonCitizenId > 0 ? options.NonCitizenId : f.Random.Int(1, Int32.MaxValue))
             .RuleFor(employeeRole => employeeRole.OrganizationId, f => options is not null && options.OrganizationId > 0 ? options.OrganizationId : f.Random.Int(1, Int32.MaxValue))
-            .RuleFor(employeeRole => employeeRole.Role, f => options is not null ? options.EmployeeRole : f.PickRandom<RoleType>());
+            .RuleFor(employeeRole => employeeRole.Role, f => options?.EmployeeRole ?? f.PickRandom<RoleType>());
     }
 }

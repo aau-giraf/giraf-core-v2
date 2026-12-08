@@ -160,13 +160,10 @@ public class UserService(AppDbContext db)
         if (!BCrypt.Net.BCrypt.Verify(updateEmail.Password, user.Password))
             return UserServiceResult.WrongPassword;
 
-        if (!string.Equals(updateEmail.OldEmail, nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
-            return UserServiceResult.WrongOldEmail;
-
-        var newEmail = updateEmail.NewEmail.Trim().ToLowerInvariant();
         var oldEmail = updateEmail.OldEmail.Trim().ToLowerInvariant();
+        var newEmail = updateEmail.NewEmail.Trim().ToLowerInvariant();
 
-        if (!string.Equals(updateEmail.OldEmail.Trim(), nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(oldEmail, nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
             return UserServiceResult.WrongOldEmail;
 
         if (newEmail == nonCitizen.Email)
