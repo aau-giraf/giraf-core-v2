@@ -40,6 +40,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
                 new ClaimsPrincipal(new ClaimsIdentity()));
 
             var response = Assert.IsType<Ok<ImageResponseDTO>>(result.Result).Value;
+            Assert.NotNull(response);
             Assert.Equal(image.Id, response.ImageId);
             Assert.Equal(image.TitleDa, response.TitleDa);
             Assert.Equal(image.TitleEn, response.TitleEn);
@@ -526,7 +527,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
         var service = new ImageService(db);
-        var created = await service.CreateImagesAsync(request);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
         try
         {
             Assert.NotNull(created);
@@ -534,17 +536,60 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             Assert.Equal(request.OrganizationId, created.OrganizationId);
             Assert.Equal(request.CitizenId, created.CitizenId);
             Assert.Equal(request.ClassId, created.ClassId);
-            Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
-            Assert.True(File.Exists(created.Path));
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
+            Assert.NotEmpty(created.Base64File);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
             Assert.NotNull(stored);
-            Assert.Equal(created.Path, stored!.Path);
+            createdPath = stored!.Path;
+            Assert.Equal(Path.GetExtension(request.FileName), Path.GetExtension(stored.Path));
+            Assert.True(File.Exists(stored.Path));
         }
         finally
         {
-            if (created?.Path is not null && File.Exists(created.Path))
+            if (createdPath is not null && File.Exists(createdPath))
             {
-                File.Delete(created.Path);
+                File.Delete(createdPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CreateGeneratedImages_TicketIdIsSet_ReturnsCreatedImageResponse()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
+        var generatedRequest = new PostGeneratedImageRequestDTO
+        {
+            TitleEn = request.TitleEn,
+            TitleDa = request.TitleDa,
+            FileData = request.FileData,
+            FileName = request.FileName,
+            OriginApp = request.OriginApp,
+            OrganizationId = request.OrganizationId,
+            CitizenId = request.CitizenId,
+            ClassId = request.ClassId,
+            TicketId = "generated-image-ticket"
+        };
+        var service = new ImageService(db);
+        var created = await service.CreateGeneratedImagesAsync(generatedRequest);
+        string? createdPath = null;
+
+        try
+        {
+            Assert.NotNull(created);
+            Assert.Equal(generatedRequest.TitleEn, created!.TitleEn);
+            Assert.Equal(organization.Id, created.OrganizationId);
+            Assert.NotEmpty(created.Base64File);
+
+            var stored = await db.Images.SingleAsync(i => i.Id == created.ImageId);
+            createdPath = stored.Path;
+            Assert.Equal(generatedRequest.TicketId, stored.TicketId);
+        }
+        finally
+        {
+            if (createdPath is not null && File.Exists(createdPath))
+            {
+                File.Delete(createdPath);
             }
         }
     }
@@ -556,26 +601,27 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
         var service = new ImageService(db);
-        var created = await service.CreateImagesAsync(request);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
         try
         {
             Assert.NotNull(created);
             var allImages = await db.Images.ToListAsync();
             var stored = Assert.Single(allImages);
-            Assert.Equal(created!.Id, stored.Id);
+            Assert.Equal(created!.ImageId, stored.Id);
             Assert.Equal(request.TitleEn, stored.TitleEn);
             Assert.Equal(request.OrganizationId, stored.OrganizationId);
             Assert.Equal(request.CitizenId, stored.CitizenId);
             Assert.Equal(request.ClassId, stored.ClassId);
 
-            Assert.Equal(created.Path, stored.Path);
+            createdPath = stored.Path;
             Assert.True(File.Exists(stored.Path));
         }
         finally
         {
-            if (created?.Path is not null && File.Exists(created.Path))
+            if (createdPath is not null && File.Exists(createdPath))
             {
-                File.Delete(created.Path);
+                File.Delete(createdPath);
             }
         }
     }
@@ -591,29 +637,30 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, ClassId: null, CitizenId: citizen.User.Id));
 
         var service = new ImageService(db);
-        var created = await service.CreateImagesAsync(request);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
         try
         {
             Assert.NotNull(created);
             Assert.Equal(request.TitleEn, created!.TitleEn);
             Assert.Equal(citizen.User.Id, created.CitizenId);
             Assert.Null(created.ClassId);
-            Assert.Equal(schoolClass.Id, created.OrganizationId);
-            Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
-            Assert.True(File.Exists(created.Path));
+            Assert.Equal(organization.Id, created.OrganizationId);
 
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
             Assert.NotNull(stored);
-            Assert.Equal(created.Path, stored!.Path);
+            createdPath = stored!.Path;
+            Assert.Equal(Path.GetExtension(request.FileName), Path.GetExtension(stored.Path));
+            Assert.True(File.Exists(stored.Path));
             Assert.Null(stored.ClassId);
             Assert.Equal(citizen.User.Id, stored.CitizenId);
             Assert.Equal(schoolClass.OrganizationId, stored.OrganizationId);
         }
         finally
         {
-            if (created?.Path is not null && File.Exists(created.Path))
+            if (createdPath is not null && File.Exists(createdPath))
             {
-                File.Delete(created.Path);
+                File.Delete(createdPath);
             }
         }
     }
@@ -640,19 +687,21 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, ClassId: null, CitizenId: citizens[1].User.Id));
 
         var service = new ImageService(db);
-        var created = await service.CreateImagesAsync(request);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
         try
         {
             Assert.NotNull(created);
             Assert.Equal(citizens[1].User.Id, created!.CitizenId);
             Assert.Equal(organizations[1].Id, created.OrganizationId);
             Assert.NotEqual(organizations[0].Id, created.OrganizationId);
+            createdPath = (await db.Images.SingleAsync(i => i.Id == created.ImageId)).Path;
         }
         finally
         {
-            if (created?.Path is not null && File.Exists(created.Path))
+            if (createdPath is not null && File.Exists(createdPath))
             {
-                File.Delete(created.Path);
+                File.Delete(createdPath);
             }
         }
     }
@@ -666,7 +715,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, CitizenId: null, ClassId: schoolClass.Id));
 
         var service = new ImageService(db);
-        var created = await service.CreateImagesAsync(request);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
         try
         {
             Assert.NotNull(created);
@@ -674,21 +724,21 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             Assert.Null(created.CitizenId);
             Assert.Equal(schoolClass.Id, created.ClassId);
             Assert.Equal(organization.Id, created.OrganizationId);
-            Assert.Equal(Path.GetExtension(request.File.FileName), Path.GetExtension(created.Path));
-            Assert.True(File.Exists(created.Path));
 
-            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.Id);
+            var stored = await db.Images.SingleOrDefaultAsync(i => i.Id == created.ImageId);
             Assert.NotNull(stored);
-            Assert.Equal(created.Path, stored!.Path);
+            createdPath = stored!.Path;
+            Assert.Equal(Path.GetExtension(request.FileName), Path.GetExtension(stored.Path));
+            Assert.True(File.Exists(stored.Path));
             Assert.Equal(schoolClass.Id, stored.ClassId);
             Assert.Null(stored.CitizenId);
             Assert.Equal(organization.Id, stored.OrganizationId);
         }
         finally
         {
-            if (created?.Path is not null && File.Exists(created.Path))
+            if (createdPath is not null && File.Exists(createdPath))
             {
-                File.Delete(created.Path);
+                File.Delete(createdPath);
             }
         }
     }
@@ -705,10 +755,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         try
         {
             // POST
-            var created = await service.CreateImagesAsync(request);
+            var created = await service.CreateImageAsync(request);
 
             Assert.NotNull(created);
-            path = created.Path;
+            path = (await db.Images.SingleAsync(i => i.Id == created.ImageId)).Path;
             Assert.True(File.Exists(path));
 
             db.ChangeTracker.Clear();
@@ -717,13 +767,13 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var fetched = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
             Assert.NotNull(fetched);
-            Assert.Equal(created.Id, fetched[0].ImageId); // since the DB is in memory we know it is the first
+            Assert.Equal(created.ImageId, fetched[0].ImageId); // since the DB is in memory we know it is the first
             Assert.Equal(request.TitleEn, fetched[0].TitleEn);
             Assert.Equal(request.TitleDa, fetched[0].TitleDa);
             db.ChangeTracker.Clear();
 
             // DELETE
-            Assert.True(await service.DeleteImageAsync(created.Id));
+            Assert.True(await service.DeleteImageAsync(created.ImageId));
 
             db.ChangeTracker.Clear();
 

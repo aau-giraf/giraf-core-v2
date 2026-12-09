@@ -10,33 +10,34 @@ public static class ImageEndpoints
     {
         var group = application.MapGroup("/images");
 
-        group.MapGet("/{ticketId}", GetImageByTicketId).RequireAuthorization();
-        group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenId);
-        group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationId);
-        group.MapGet("/Class/{classId}", GetImagesByClassId);
-        group.MapPost("/", PostImage).DisableAntiforgery(); // needed for us to sent a Form via Postman/bruno
-        group.MapDelete("/{image_id}", DeleteImage);
+        group.MapGet("/{ticketId}", GetImageByTicketIdAsync).RequireAuthorization();
+        group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenIdAsync).RequireAuthorization();
+        group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationIdAsync).RequireAuthorization();
+        group.MapGet("/Class/{classId}", GetImagesByClassIdAsync).RequireAuthorization();
+        group.MapPost("/", PostImageAsync).RequireAuthorization();
+        group.MapPost("/Generated", PostGeneratedImageAsync).RequireAuthorization();
+        group.MapDelete("/{imageId}", DeleteImageAsync).RequireAuthorization();
     }
 
-    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketId(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
+    private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
     {
         return await imageService.GetImageByTicketIdAsync(ticketId, currentUser);
     }
 
     // GET images with a specific Citizen id and returns a list with all images
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenId(int citizenId, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenIdAsync(int citizenId, ImageService imageService)
     {
         var images = await imageService.GetImagesByCitizenIdAsync(citizenId);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByClassId(int classId, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByClassIdAsync(int classId, ImageService imageService)
     {
         var images = await imageService.GetImagesByClassIdAsync(classId);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByOrganizationId(int organizationId, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByOrganizationIdAsync(int organizationId, ImageService imageService)
     {
         var images = await imageService.GetImagesByOrganizationIdAsync(organizationId);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
@@ -49,21 +50,15 @@ public static class ImageEndpoints
         return result ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    // POST image
-    // Needs to be from form for us to upload pictures
-    private static async Task<Results<Created<Image>, BadRequest>> PostImageAsync([FromForm] PostImageRequestDTO? imageRequest, ImageService imageService)
+    private static async Task<Results<Created<CreateImageResponseDTO>, BadRequest<string>>> PostImageAsync([FromBody] PostImageRequestDTO imageRequest, ImageService imageService)
     {
-        if (imageRequest is null)
-        {
-            return TypedResults.BadRequest();
-        }
-
-        var image = await imageService.CreateImagesAsync(imageRequest);
-        return image == null ? TypedResults.BadRequest() : TypedResults.Created($"/images/{image.Title}", image);
+        var image = await imageService.CreateImageAsync(imageRequest);
+        return image is null
+            ? TypedResults.BadRequest("Could not find an organization connected to the requested image.")
+            : TypedResults.Created($"/images/{image.ImageId}", image);
     }
 
-    // This endpoint is similar to the "PostImage" yet there are some differences like this has to get a TicketId in the body
-    private static async Task<Results<Created<CreateImageResponseDTO>, BadRequest<string>>> PostGeneratedImageAsync([FromForm] PostGeneratedImageRequestDTO imageRequest, ImageService imageService)
+    private static async Task<Results<Created<CreateImageResponseDTO>, BadRequest<string>>> PostGeneratedImageAsync([FromBody] PostGeneratedImageRequestDTO imageRequest, ImageService imageService)
     {
         // An AI-generated image must belong to a ticket, otherwise the client can never find it
         if (string.IsNullOrWhiteSpace(imageRequest.TicketId))
@@ -75,7 +70,7 @@ public static class ImageEndpoints
         var image = await imageService.CreateGeneratedImagesAsync(imageRequest);
 
         return image is null
-            ? TypedResults.BadRequest("Could not find an organization for the image")
+            ? TypedResults.BadRequest("Could not find an organization connected to the requested image.")
             : TypedResults.Created($"/images/{image.ImageId}", image);
     }
 

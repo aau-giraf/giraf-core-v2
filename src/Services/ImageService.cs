@@ -115,56 +115,25 @@ public class ImageService(AppDbContext db)
         }
     }
 
-    public async Task<CreateImageResponseDTO?> CreateGeneratedImagesAsync(PostGeneratedImageRequestDTO imageRequest)
+    public Task<CreateImageResponseDTO?> CreateGeneratedImagesAsync(PostGeneratedImageRequestDTO imageRequest)
     {
-        var stringPath = await StoreImageAsync(imageRequest.File);
-
-        var organization = imageRequest.OrganizationId != null ? await _db.Organizations.FindAsync(imageRequest.OrganizationId) : await FindOrganizationAsync(imageRequest.CitizenId, imageRequest.ClassId);
-        if (organization == null)
-        { // If it is not possible to connect the request to an org return null
-            return null;
-        }
-
-        var image = new Image
-        {
-            TitleEn = imageRequest.TitleEn,
-            TitleDa = imageRequest.TitleDa,
-            Path = stringPath,
-            CitizenId = imageRequest.CitizenId,
-            ClassId = imageRequest.ClassId,
-            OrganizationId = organization!.Id,
-            TicketId = imageRequest.TicketId,
-            OriginApp = imageRequest.OriginApp,
-        };
-
-        _db.Images.Add(image);
-        await _db.SaveChangesAsync(); // try/catch
-
-        return image is null ? null : new CreateImageResponseDTO
-        {
-            ImageId = image.Id,
-            TitleDa = image.TitleDa,
-            TitleEn = image.TitleEn,
-            Base64File = Convert.ToBase64String(File.ReadAllBytes(image.Path)),
-            OrganizationId = image.OrganizationId,
-            CitizenId = image.CitizenId ?? null,
-            ClassId = image.ClassId ?? null,
-            Path = image.Path,
-            CreatedAt = image.CreatedAt,
-            OriginApp = image.OriginApp
-        };
+        return CreateImageAsync(imageRequest, imageRequest.TicketId);
     }
 
-    public async Task<Results<Ok<CreateImageResponseDTO>, NotFound<string>>> CreateImageAsync(PostImageRequestDTO imageRequest)
+    public Task<CreateImageResponseDTO?> CreateImageAsync(PostImageRequestDTO imageRequest)
     {
-        var stringPath = await StoreImageAsync(imageRequest.File);
+        return CreateImageAsync(imageRequest, null);
+    }
 
-        var organization = imageRequest.OrganizationId != null ? await _db.Organizations.FindAsync(imageRequest.OrganizationId) : await FindOrganizationAsync(imageRequest.CitizenId, imageRequest.ClassId);
-        if (organization == null)
-        { // If it is not possible to connect the request to an org return null
-            return TypedResults.NotFound<string>($"Could not find organization connected to requested image.");
-        }
+    private async Task<CreateImageResponseDTO?> CreateImageAsync(PostImageRequestDTO imageRequest, string? ticketId)
+    {
+        var organization = imageRequest.OrganizationId is int organizationId
+            ? await _db.Organizations.FindAsync(organizationId)
+            : await FindOrganizationAsync(imageRequest.CitizenId, imageRequest.ClassId);
 
+        if (organization is null) return null;
+
+        var stringPath = await StoreImageAsync(imageRequest.FileData, imageRequest.FileName);
         var image = new Image
         {
             TitleEn = imageRequest.TitleEn,
@@ -173,13 +142,14 @@ public class ImageService(AppDbContext db)
             CitizenId = imageRequest.CitizenId,
             ClassId = imageRequest.ClassId,
             OrganizationId = organization.Id,
+            TicketId = ticketId,
             OriginApp = imageRequest.OriginApp,
         };
 
         _db.Images.Add(image);
         await _db.SaveChangesAsync();
 
-        return TypedResults.Ok(new CreateImageResponseDTO
+        return new CreateImageResponseDTO
         {
             ImageId = image.Id,
             TitleDa = image.TitleDa,
@@ -188,10 +158,9 @@ public class ImageService(AppDbContext db)
             OrganizationId = image.OrganizationId,
             CitizenId = image.CitizenId ?? null,
             ClassId = image.ClassId ?? null,
-            Path = image.Path,
             CreatedAt = image.CreatedAt,
             OriginApp = image.OriginApp
-        });
+        };
     }
 
     // Service for foodplanner/vta to call after they have generated an image using the AI-backend
@@ -216,16 +185,14 @@ public class ImageService(AppDbContext db)
     }
 
     // stores image on core machine
-    private static async Task<string> StoreImageAsync(IFormFile file)
+    private static async Task<string> StoreImageAsync(byte[] fileData, string fileName)
     {
         const string folder = "images";
         Directory.CreateDirectory(folder); // only creates if it doesn't exist
 
         // gives a unique ID and keeps the extension
-        string path = Path.Combine("images", $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}");
-
-        await using var stream = File.Create(path);
-        await file.CopyToAsync(stream);
+        string path = Path.Combine(folder, $"{Guid.NewGuid()}{Path.GetExtension(fileName)}");
+        await File.WriteAllBytesAsync(path, fileData);
 
         return path;
     }

@@ -64,13 +64,8 @@ internal class ImageSeeder : Seeder<Image, ImageOptions>
             .RuleFor(i => i.CitizenId,
                 f => options.CitizenId != 0 ? options.CitizenId : f.Random.Int(1, Int32.MaxValue))
             .RuleFor(i => i.ClassId, f => options.ClassId != 0 ? options.ClassId : f.Random.Int(1, Int32.MaxValue))
-            .RuleFor(i => i.File, f =>
-            {
-                var bytes = f.Random.Bytes(32);
-                var stream = new MemoryStream(bytes);
-                var chosen = options.FileExtension ?? RandomCommonFileExtension(f);
-                return new FormFile(stream, 0, bytes.Length, "file", $"{f.Lorem.Word()}.{chosen}");
-            });
+            .RuleFor(i => i.FileData, f => f.Random.Bytes(32))
+            .RuleFor(i => i.FileName, f => $"{f.Lorem.Word()}.{options.FileExtension ?? RandomCommonFileExtension(f)}");
     }
 
     private static readonly HashSet<string> BlockedFileExtensions = new(StringComparer.OrdinalIgnoreCase)

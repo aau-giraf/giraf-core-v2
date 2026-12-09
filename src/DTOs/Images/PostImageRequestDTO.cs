@@ -16,7 +16,11 @@ public class PostImageRequestDTO : IValidatableObject
     public string? TitleDa { get; set; }
 
     [Required]
-    public required IFormFile File { get; set; }
+    [MinLength(1)]
+    public required byte[] FileData { get; set; }
+
+    [Required]
+    public required string FileName { get; set; }
 
     [Required]
     public required OriginApp OriginApp { get; set; }
@@ -50,14 +54,14 @@ public class PostImageRequestDTO : IValidatableObject
         {
             ".jpeg", ".jpg", ".png", ".heic", ".webp"
         };
-        string fileExtension = Path.GetExtension(File.FileName);
+        string fileExtension = Path.GetExtension(FileName);
 
         // Returns error if DTO isn't the right type
         if (!string.IsNullOrEmpty(fileExtension) && !allowedExtensions.Contains(fileExtension))
         {
             yield return new ValidationResult(
                 "The file extension needs to be either '.jpeg', '.jpg', '.png', '.heic' or '.webp' ",
-                new[] { nameof(File) }
+                new[] { nameof(FileName) }
             );
         }
     }

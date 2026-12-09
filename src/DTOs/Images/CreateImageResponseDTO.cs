@@ -22,8 +22,6 @@ public class CreateImageResponseDTO : IValidatableObject
 
     public int? ClassId { get; set; }
 
-    public required string Path { get; set; }
-
     public DateTime CreatedAt { get; set; }
 
     public OriginApp OriginApp { get; set; }
