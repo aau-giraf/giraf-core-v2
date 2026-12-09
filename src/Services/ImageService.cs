@@ -60,13 +60,23 @@ public class ImageService(AppDbContext db)
         return ConvertImagesToResponseDTOs(images);
     }
 
-    public async Task<List<ImageResponseDTO>?> GetImagesByClassIdAsync(int classId)
+    public async Task<List<ImageResponseDTO>?> GetImagesByClassIdAsync(int classId, ClaimsPrincipal currentUser)
     {
         bool classExists = await _db.Classes.AnyAsync(c => c.Id == classId);
 
         if (!classExists) return null;
 
-        List<Image> images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
+        var user = await _db.Users.FirstOrDefault(u => u.Id == JwtConverter.ConvertClaimToUserId(currentUser));
+
+        if (user is null) return null;
+
+        List<Image> images = [];
+
+        if (user is Citizen citizen)
+        {
+            images = await _db.Images.AsNoTracking().Where(i => i.ClassId == citizen.ClassId).ToListAsync();
+        }
+
 
         return ConvertImagesToResponseDTOs(images);
     }
@@ -76,7 +86,9 @@ public class ImageService(AppDbContext db)
         var organizationExists = await _db.Organizations.AnyAsync(o => o.Id == organizationId);
         if (!organizationExists) return null;
 
-        List<Image> images = await _db.Images.AsNoTracking().Where(i => i.OrganizationId == organizationId).ToListAsync();
+        List<Image> images = await _db.Images.AsNoTracking()
+                                             .Where(i => i.CitizenId == null && i.OrganizationId == organizationId)
+                                             .ToListAsync();
 
         return ConvertImagesToResponseDTOs(images);
     }

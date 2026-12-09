@@ -12,7 +12,7 @@ public static class ImageEndpoints
 
         group.MapGet("/{ticketId}", GetImageByTicketIdAsync).RequireAuthorization();
         group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenIdAsync).RequireAuthorization();
-        group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationIdAsync).RequireAuthorization();
+        group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationIdAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
         group.MapGet("/Class/{classId}", GetImagesByClassIdAsync).RequireAuthorization();
         group.MapPost("/", PostImageAsync).RequireAuthorization();
         group.MapPost("/Generated", PostGeneratedImageAsync).RequireAuthorization();
@@ -31,9 +31,9 @@ public static class ImageEndpoints
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByClassIdAsync(int classId, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByClassIdAsync(int classId, ImageService imageService, ClaimsPrincipal currentUser)
     {
-        var images = await imageService.GetImagesByClassIdAsync(classId);
+        var images = await imageService.GetImagesByClassIdAsync(classId, currentUser);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
     }
 
