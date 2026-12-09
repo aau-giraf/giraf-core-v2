@@ -713,7 +713,11 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var image = await _imageSeeder.SeedAsync(db, Seed);
+        var image = await _imageSeeder.SeedAsync(
+            db,
+            Seed,
+            new ImageOptions(OriginApp: OriginApp.Foodplanner)
+        );
         var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         Directory.CreateDirectory(dir);
         try
@@ -723,7 +727,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             File.WriteAllBytes(image.Path, []);
             var service = new ImageService(db);
 
-            Assert.True(await service.DeleteImageAsync(image.Id));
+            Assert.Equal(
+                ImageDeleteResult.Deleted,
+                await service.DeleteImageAsync(image.Id, CreatePrincipal(null, RoleType.SuperAdmin))
+            );
             Assert.Null(await db.Images.SingleOrDefaultAsync(i => i.Id == image.Id));
             Assert.False(File.Exists(image.Path));
         }
@@ -756,7 +763,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
             var service = new ImageService(db);
 
-            Assert.True(await service.DeleteImageAsync(image1.Id));
+            Assert.Equal(
+                ImageDeleteResult.Deleted,
+                await service.DeleteImageAsync(image1.Id, CreatePrincipal(null, RoleType.SuperAdmin))
+            );
 
             Assert.Null(await db.Images.SingleOrDefaultAsync(i => i.Id == image1.Id));
             Assert.False(File.Exists(image1.Path));
@@ -777,9 +787,58 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var service = new ImageService(db);
         var nonExistingImageId = 9999;
 
-        var result = await service.DeleteImageAsync(nonExistingImageId);
+        var result = await service.DeleteImageAsync(
+            nonExistingImageId,
+            CreatePrincipal(null, RoleType.SuperAdmin)
+        );
 
-        Assert.False(result);
+        Assert.Equal(ImageDeleteResult.NotFound, result);
+    }
+
+    [Fact]
+    public async Task DeleteImage_AdminCanOnlyDeleteNonFoodplannerImagesInTheirOrganization()
+    {
+        await using var db = CreateDbContext();
+        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
+        var adminSeed = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen)
+        );
+        var admin = (NonCitizen)adminSeed.User;
+        db.EmployeeRoles.Add(new EmployeeRole
+        {
+            NonCitizenId = admin.Id,
+            OrganizationId = organizations[0].Id,
+            Role = RoleType.Admin
+        });
+        await db.SaveChangesAsync();
+
+        var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
+        [
+            new(OrganizationId: organizations[0].Id, ClassId: null, CitizenId: null),
+            new(OrganizationId: organizations[1].Id, ClassId: null, CitizenId: null),
+            new(OrganizationId: organizations[0].Id, ClassId: null, CitizenId: null, OriginApp: OriginApp.Foodplanner)
+        ]);
+        var service = new ImageService(db);
+        var currentUser = CreatePrincipal(admin.Id, RoleType.Admin);
+
+        Assert.Equal(
+            ImageDeleteResult.Deleted,
+            await service.DeleteImageAsync(images[0].Id, currentUser)
+        );
+        Assert.Equal(
+            ImageDeleteResult.Forbidden,
+            await service.DeleteImageAsync(images[1].Id, currentUser)
+        );
+        Assert.Equal(
+            ImageDeleteResult.Forbidden,
+            await service.DeleteImageAsync(images[2].Id, currentUser)
+        );
+
+        Assert.Null(await db.Images.FindAsync(images[0].Id));
+        Assert.NotNull(await db.Images.FindAsync(images[1].Id));
+        Assert.NotNull(await db.Images.FindAsync(images[2].Id));
     }
 
 
@@ -1036,7 +1095,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             db.ChangeTracker.Clear();
 
             // DELETE
-            Assert.True(await service.DeleteImageAsync(created.ImageId));
+            Assert.Equal(
+                ImageDeleteResult.Deleted,
+                await service.DeleteImageAsync(created.ImageId, CreatePrincipal(null, RoleType.SuperAdmin))
+            );
 
             db.ChangeTracker.Clear();
 
@@ -1056,37 +1118,4 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             }
         }
     }
-
-    [Fact]
-    public async Task PostIsImageDone_ReturnsTicketId_WhenImageWithTicketExists()
-    {
-        // Arrange data
-        await using var db = CreateDbContext();
-        var image = await _imageSeeder.SeedAsync(db, Seed);
-        var service = new ImageService(db);
-
-        // Act - lookup the seeded image.ticketId to retrieve it from the database
-        var result = await service.IsImageDoneAsync(image.TicketId!);
-        db.ChangeTracker.Clear();
-
-        Assert.NotNull(result);
-        Assert.Equal(image.TicketId, result!.TicketId);
-        Assert.Equal(image.TitleEn, result.TitleEn);
-    }
-
-    [Fact]
-    public async Task PostIsImageDone_ReturnsPending_WhenImageWithTicketDoesNotExist()
-    {
-        // Arrange
-        await using var db = CreateDbContext();
-        await _imageSeeder.SeedAsync(db, Seed);
-        var service = new ImageService(db);
-
-        // Act
-        var result = await service.IsImageDoneAsync(Guid.NewGuid().ToString());
-
-        // Assert that the image status is pending due to no response from the AI backend
-        Assert.Equal(ImageStatus.Pending, result.Status);
-    }
-
 }

@@ -3,6 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace giraf_core_v2.Services;
 
+public enum ImageDeleteResult
+{
+    Deleted,
+    NotFound,
+    Forbidden
+}
+
 public class ImageService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
@@ -241,15 +248,31 @@ public class ImageService(AppDbContext db)
         return ConvertImagesToResponseDTOs(images);
     }
 
-    public async Task<bool> DeleteImageAsync(int imageId)
+    public async Task<ImageDeleteResult> DeleteImageAsync(int imageId, ClaimsPrincipal currentUser)
     {
         var removedImage = await _db.Images.FindAsync(imageId);
-        if (removedImage is null) return false;
+        if (removedImage is null) return ImageDeleteResult.NotFound;
+
+        if (!JwtConverter.IsInRole(currentUser, RoleType.SuperAdmin))
+        {
+            if (removedImage.OriginApp == OriginApp.Foodplanner
+                || !JwtConverter.IsInRole(currentUser, RoleType.Admin))
+                return ImageDeleteResult.Forbidden;
+
+            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
+            var hasOrganizationAccess = await _db.EmployeeRoles.AnyAsync(role =>
+                role.NonCitizenId == userId
+                && role.Role == RoleType.Admin
+                && role.OrganizationId == removedImage.OrganizationId);
+
+            if (!hasOrganizationAccess)
+                return ImageDeleteResult.Forbidden;
+        }
 
         _db.Images.Remove(removedImage);
         File.Delete(removedImage.Path);
         await _db.SaveChangesAsync();
-        return true;
+        return ImageDeleteResult.Deleted;
     }
 
     private async Task<Organization?> FindOrganizationAsync(int? citizenId, int? classId)
@@ -321,27 +344,6 @@ public class ImageService(AppDbContext db)
             CreatedAt = image.CreatedAt,
             OriginApp = image.OriginApp
         };
-    }
-
-    // Service for foodplanner/vta to call after they have generated an image using the AI-backend
-    public async Task<IsImageDoneResponseDTO> IsImageDoneAsync(string ticketId)
-    {
-        // Lookup the image in the db using the TicketId
-        var image = await _db.Images
-            .AsNoTracking()
-            .FirstOrDefaultAsync(i => i.TicketId == ticketId);
-
-        // If the lookup returns null its not yet created
-        if (image == null)
-        {
-            // Return image status pending
-            return new IsImageDoneResponseDTO { Status = ImageStatus.Pending, TicketId = ticketId };
-        }
-
-        // Else return the DTO with the given instance that VTA/Foodplanner can use
-        var requestDTO = new IsImageDoneResponseDTO() { TicketId = ticketId, TitleEn = image.TitleEn, TitleDa = image.TitleDa, Status = ImageStatus.Done, ImageId = image.Id };
-
-        return requestDTO;
     }
 
     // stores image on core machine

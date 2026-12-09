@@ -17,7 +17,7 @@ public static class ImageEndpoints
         group.MapGet("/Class/{classId}", GetImagesByClassIdAsync).RequireAuthorization();
         group.MapPost("/", PostImageAsync).RequireAuthorization();
         group.MapPost("/Generated", PostGeneratedImageAsync).RequireAuthorization();
-        group.MapDelete("/{imageId}", DeleteImageAsync).RequireAuthorization();
+        group.MapDelete("/{imageId}", DeleteImageAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin); // TODO: Correct so Citizens/Guardians can delete Citizen owned images.
     }
 
     private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
@@ -48,10 +48,19 @@ public static class ImageEndpoints
     }
 
     // DELETE image by ID
-    private static async Task<Results<NoContent, NotFound>> DeleteImageAsync(int imageId, ImageService imageService)
+    private static async Task<Results<NoContent, NotFound, ForbidHttpResult>> DeleteImageAsync(
+        int imageId,
+        ImageService imageService,
+        ClaimsPrincipal currentUser)
     {
-        var result = await imageService.DeleteImageAsync(imageId);
-        return result ? TypedResults.NoContent() : TypedResults.NotFound();
+        var result = await imageService.DeleteImageAsync(imageId, currentUser);
+        return result switch
+        {
+            ImageDeleteResult.Deleted => TypedResults.NoContent(),
+            ImageDeleteResult.NotFound => TypedResults.NotFound(),
+            ImageDeleteResult.Forbidden => TypedResults.Forbid(),
+            _ => throw new InvalidOperationException($"Unexpected image delete result: {result}")
+        };
     }
 
     private static async Task<Results<Created<CreateImageResponseDTO>, BadRequest<string>>> PostImageAsync([FromBody] PostImageRequestDTO imageRequest, ImageService imageService)
@@ -76,12 +85,5 @@ public static class ImageEndpoints
         return image is null
             ? TypedResults.BadRequest("Could not find an organization connected to the requested image.")
             : TypedResults.Created($"/images/{image.ImageId}", image);
-    }
-
-    private static async Task<Ok<IsImageDoneResponseDTO>> IsImageDoneAsync(string ticketId, ImageService imageService)
-    {
-        var req = await imageService.IsImageDoneAsync(ticketId);
-
-        return TypedResults.Ok(req);
     }
 }
