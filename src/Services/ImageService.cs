@@ -7,7 +7,7 @@ public class ImageService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
 
-    private List<ImageResponseDTO> ConvertImagesToResponseDTOs(List<Image> images)
+    private static List<ImageResponseDTO> ConvertImagesToResponseDTOs(List<Image> images)
     {
         List<ImageResponseDTO> imagesDTO = [];
         foreach (Image image in images)
@@ -24,7 +24,7 @@ public class ImageService(AppDbContext db)
         return imagesDTO;
     }
 
-    private ImageResponseDTO ConvertImageToResponseDTO(Image image)
+    private static ImageResponseDTO ConvertImageToResponseDTO(Image image)
     {
         return new ImageResponseDTO
         {
@@ -95,6 +95,7 @@ public class ImageService(AppDbContext db)
                 // all images with with a Class or citizen specified also points to the organization that the citizen/class is in
                 .SelectMany(c => c.Class!.Organization!.Images
                     .Where(i => (i.CitizenId.HasValue && citizenIds.Contains(i.CitizenId.Value)) || i.ClassId == c.ClassId))
+                .Distinct()
                 .ToListAsync();
         }
 

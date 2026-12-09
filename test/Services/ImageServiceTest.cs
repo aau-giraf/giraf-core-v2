@@ -10,8 +10,19 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
     private readonly ClassEmployeeRoleSeeder _classEmployeeRoleSeeder = new();
 
+    private static ClaimsPrincipal CreatePrincipal(int? userId, params RoleType[] roles)
+    {
+        var claims = new List<Claim>();
+        if (userId.HasValue)
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()));
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role.ToString())));
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
+
+
     [Fact]
-    public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationImages()
+    public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationAndClassImages()
     {
         await using var db = CreateDbContext();
         var imagePath = Path.GetTempFileName();
@@ -19,13 +30,14 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         try
         {
             await File.WriteAllBytesAsync(imagePath, [1, 2, 3]);
-            var images = await _imageSeeder.SeedManyAsync(db, Seed, 2,
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
             [
                 new(ClassId: null, OrganizationId: 1, CitizenId: null, Path: imagePath),
-                new(ClassId: null, OrganizationId: 1, CitizenId: 42, Path: imagePath)
+                new(ClassId: null, OrganizationId: 1, CitizenId: 42, Path: imagePath),
+                new(ClassId: 1, OrganizationId: 1, CitizenId: null, Path: imagePath)
             ]);
-            images[0].TitleDa = "Org image";
             images[0].TitleEn = "Organization image";
+            images[2].TitleEn = "Class image";
             await db.SaveChangesAsync();
 
             var currentUser = CreatePrincipal(null, RoleType.SuperAdmin);
@@ -33,10 +45,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
             var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
             Assert.NotNull(response);
-            var image = Assert.Single(response);
-            Assert.Equal("Org image", image.TitleDa);
-            Assert.Equal("Organization image", image.TitleEn);
-            Assert.Equal(Convert.ToBase64String([1, 2, 3]), image.Base64File);
+            Assert.Equal(2, response.Count);
+            // Alphabetical order
+            Assert.Equal(["Class image", "Organization image"], response.Select(image => image.TitleEn).Order().ToHashSet());
+            Assert.All(response, image => Assert.Equal(Convert.ToBase64String([1, 2, 3]), image.Base64File));
         }
         finally
         {
@@ -110,15 +122,17 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var imagePath = Path.GetTempFileName();
         try
         {
-            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 4,
             [
                 new(ClassId: assignedClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
                 new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
-                new(ClassId: otherClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath)
+                new(ClassId: otherClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: 1, Path: imagePath),
             ]);
             images[0].TitleEn = "Assigned class";
             images[1].TitleEn = "Global";
             images[2].TitleEn = "Other class";
+            images[3].TitleEn = "Citizen";
             await db.SaveChangesAsync();
 
             var currentUser = CreatePrincipal(employee.Id, RoleType.Employee);
@@ -126,9 +140,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
             var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
             Assert.NotNull(response);
-            Assert.Equal(
-                ["Assigned class", "Global"],
-                response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+            // Alphabetical order
+            Assert.Equal(["Assigned class", "Global"],response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
         }
         finally
         {
@@ -137,25 +150,25 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task GetImagesAsync_Guardian_ReturnsCitizenAndClassImages()
+    public async Task GetImagesAsync_Guardian_ReturnsCitizenClassAndOrganizationImages()
     {
         await using var db = CreateDbContext();
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
-        var schoolClass = await _classSeeder.SeedAsync(
-            db,
-            Seed,
-            new ClassOptions(OrganizationId: organization.Id));
-        var citizen = await _userSeeder.SeedAsync(
-            db,
-            Seed,
-            new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
-        var guardian = await _userSeeder.SeedAsync(
-            db,
-            Seed + 1,
-            new UserOptions(Type: UserType.NonCitizen));
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new ClassOptions(OrganizationId: organization.Id));
+        var citizen1 = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+        var citizen2 = await _userSeeder.SeedAsync(db, Seed + 1, new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+        var guardian = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.NonCitizen));
+
         db.Guardianships.Add(new Guardianship
         {
-            CitizenId = citizen.User.Id,
+            CitizenId = citizen1.User.Id,
+            GuardianId = guardian.User.Id,
+            GuardianType = GuardianType.Primary
+        });
+
+        db.Guardianships.Add(new Guardianship
+        {
+            CitizenId = citizen2.User.Id,
             GuardianId = guardian.User.Id,
             GuardianType = GuardianType.Primary
         });
@@ -163,15 +176,20 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var imagePath = Path.GetTempFileName();
         try
         {
-            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 5,
             [
-                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen.User.Id, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen1.User.Id, Path: imagePath),
                 new(ClassId: schoolClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
-                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen.User.Id + 100, Path: imagePath)
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen1.User.Id + 100, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen2.User.Id, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath)
             ]);
-            images[0].TitleEn = "Citizen";
+            images[0].TitleEn = "Citizen1";
             images[1].TitleEn = "Class";
             images[2].TitleEn = "Other citizen";
+            images[3].TitleEn = "Citizen2";
+            images[4].TitleEn = "Organization";
+
             await db.SaveChangesAsync();
 
             var currentUser = CreatePrincipal(guardian.User.Id);
@@ -180,23 +198,13 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
             Assert.NotNull(response);
             Assert.Equal(
-                ["Citizen", "Class"],
+                ["Citizen1", "Citizen2", "Class"],
                 response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
         }
         finally
         {
             File.Delete(imagePath);
         }
-    }
-
-    private static ClaimsPrincipal CreatePrincipal(int? userId, params RoleType[] roles)
-    {
-        var claims = new List<Claim>();
-        if (userId.HasValue)
-            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()));
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role.ToString())));
-
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
     }
 
     [Fact]
