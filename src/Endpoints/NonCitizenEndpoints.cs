@@ -32,7 +32,7 @@ public static class NonCitizenEndpoints
         return nonCitizen == null ? TypedResults.NotFound() : TypedResults.Ok(nonCitizen);
     }
 
-    private static async Task<Results<Ok<GetNonCitizenResponseDTO>, NotFound, Conflict>> PatchNonCitizenAsync(
+    private static async Task<Results<Ok<GetNonCitizenResponseDTO>, NotFound, Conflict, InternalServerError>> PatchNonCitizenAsync(
         int nonCitizenId,
         [FromBody] PatchNonCitizenRequestDTO patchNonCitizen,
         NonCitizenService nonCitizenService)
@@ -43,7 +43,8 @@ public static class NonCitizenEndpoints
         {
             HttpResponseType.NotFound => TypedResults.NotFound(),
             HttpResponseType.Conflict => TypedResults.Conflict(),
-            _ => TypedResults.Ok(nonCitizen!)
+            HttpResponseType.Ok when nonCitizen is not null => TypedResults.Ok(nonCitizen),
+            _ => TypedResults.InternalServerError()
         };
     }
 
@@ -79,7 +80,7 @@ public static class NonCitizenEndpoints
 
     private static async Task<Results<Ok<GetNonCitizenEmployeeRolesResponseDTO>, NotFound<string>, Conflict<string>, BadRequest>> PostEmployeeRoleAsync(int nonCitizenId, [FromBody] NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole, NonCitizenService nonCitizenService)
     {
-        (NonCitizenServiceResult, GetNonCitizenEmployeeRolesResponseDTO) response = await nonCitizenService.PostEmployeeRoleAsync(nonCitizenId, nonCitizenEmployeeRole);
+        (NonCitizenServiceResult, GetNonCitizenEmployeeRolesResponseDTO?) response = await nonCitizenService.PostEmployeeRoleAsync(nonCitizenId, nonCitizenEmployeeRole);
 
         return response switch
         {
