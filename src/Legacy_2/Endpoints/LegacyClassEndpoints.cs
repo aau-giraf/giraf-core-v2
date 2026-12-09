@@ -14,7 +14,8 @@ public static class LegacyClassEndpoints
     private static async Task<List<ClassroomResponseDTO>> GetAllClassrooms(OrganizationService organizationService)
     {
         // as of now, there only exists a single organization, so org_id = 1 is hardcoded.
-        var classrooms = await organizationService.GetClassesInOrganizationAsync(1);
+        var (result, classrooms) = await organizationService.GetAllClassesInOrganizationAsync(1);
+
         return classrooms.Select(c => new ClassroomResponseDTO
         {
             ClassId = c.ClassId,

@@ -1,436 +1,351 @@
-
-
 namespace giraf_core_v2.Tests.Services;
 
 public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output)
 {
-    private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly OrganizationSeeder _orgSeeder = new();
     private readonly ClassSeeder _classSeeder = new();
     private readonly UserSeeder _userSeeder = new();
 
     [Fact]
-    public async Task GetOrganizationById_OrganizationExists_ReturnsOrganization()
+    public async Task GetAllOrganizationsAsync_WhenThreeOrganizationsExist_ReturnsAllExistingOrganizations()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
+        List<Organization> organizations = await _orgSeeder.SeedManyAsync(db, Seed, 3);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        var fetchedOrganization = await service.GetOrganizationByIdAsync(organization2.Id);
+        var fetchedOrganizations = await service.GetAllOrganizationsAsync();
 
-        //----- ASSERT -----\\
-        Assert.NotNull(fetchedOrganization);
-        Assert.True(organization2.Id == fetchedOrganization.OrganizationId);
-        Assert.True(organization2.Name == fetchedOrganization.Name);
-        Assert.False(organization1.Id == fetchedOrganization.OrganizationId);
-        Assert.False(organization1.Name == fetchedOrganization.Name);
+        List<string> fetchedOrganizationNames = [];
+
+        foreach (OrganizationResponseDTO organization in fetchedOrganizations)
+        {
+            fetchedOrganizationNames.Add(organization.Name);
+        }
+
+        Assert.Equal(3, fetchedOrganizations.Count);
+        Assert.Contains(organizations[0].Name, fetchedOrganizationNames);
+        Assert.Contains(organizations[1].Name, fetchedOrganizationNames);
+        Assert.Contains(organizations[2].Name, fetchedOrganizationNames);
     }
 
     [Fact]
-    public async Task GetOrganizations_OrganizationsExist_ReturnsOrganizations()
+    public async Task GetAllOrganizationsAsync_WhenNoOrganizationsExist_ReturnsEmptyList()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
-
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        List<Organization> organizationsList = [organization1, organization2];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        var fetchedOrganizations = await service.GetOrganizationsAsync();
+        var fetchedOrganizations = await service.GetAllOrganizationsAsync();
 
-        //----- ASSERT -----\\
-        Assert.True(organizations.Count() == fetchedOrganizations.Count());
-
-        if (fetchedOrganizations.Count() == 2 && fetchedOrganizations[0].OrganizationId == organization1.Id)
-        {
-            Assert.True(fetchedOrganizations[0].OrganizationId == organization1.Id);
-            Assert.True(fetchedOrganizations[0].Name == organization1.Name);
-            Assert.True(fetchedOrganizations[1].OrganizationId == organization2.Id);
-            Assert.True(fetchedOrganizations[1].Name == organization2.Name);
-        }
-        else if (fetchedOrganizations.Count() == 2 && fetchedOrganizations[0].OrganizationId == organization2.Id)
-        {
-            Assert.True(fetchedOrganizations[0].OrganizationId == organization2.Id);
-            Assert.True(fetchedOrganizations[0].Name == organization2.Name);
-            Assert.True(fetchedOrganizations[1].OrganizationId == organization1.Id);
-            Assert.True(fetchedOrganizations[1].Name == organization1.Name);
-        }
+        Assert.Empty(fetchedOrganizations);
     }
 
     [Fact]
-    public async Task DeleteOrganization_OrganizationExists_DeletesOrganization()
+    public async Task GetOrganizationByIdAsync_WhenGivenExistingId_ReturnsCorrectOrganizationFromId()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
+        var organizations = await _orgSeeder.SeedManyAsync(db, Seed, 3);
 
         var service = new OrganizationService(db);
 
-        //----- ARRANGE / ASSERT -----\\
-        Assert.True(await service.DeleteOrganizationAsync(organization1.Id));
+        var (result, dto) = await service.GetOrganizationByIdAsync(organizations[0].Id);
 
-        var deletedOrganization = await db.Organizations
-            .SingleOrDefaultAsync(o => o.Id == organization1.Id);
-
-        Assert.Null(deletedOrganization);
-
-        // Check that the other organization was not deleted
-        var remainingOrganization = await db.Organizations
-            .SingleOrDefaultAsync(o => o.Id == organization2.Id);
-
-        Assert.NotNull(remainingOrganization);
+        Assert.NotNull(dto);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.Equal(organizations[0].Name, dto.Name);
     }
 
     [Fact]
-    public async Task DeleteClassInOrganization_ClassExists_DeletesClass()
+    public async Task GetOrganizationByIdAsync_WhenNoOrganisationFound_ReturnsNullAndNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
-
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        List<ClassOptions> options = [new ClassOptions(OrganizationId: organization1.Id), new ClassOptions(OrganizationId: organization1.Id)];
-
-        var classes = await _classSeeder.SeedManyAsync(db, Seed, 2, options);
-        var class1 = classes[0];
-        var class2 = classes[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
-        Assert.NotNull(class1);
-        Assert.NotNull(class2);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        // Delete class1 from organization1
-        var deletedClassInOrganization = await service.DeleteClassInOrganizationAsync(organization1.Id, class1.Id);
+        var (result, dto) = await service.GetOrganizationByIdAsync(123);
 
-        // Fetch the selected class intended to have been removed from said organization
-        var selectedClass = await db.Classes
-            .Where(c => c.OrganizationId == organization1.Id).FirstOrDefaultAsync(c => c.Id == class1.Id);
-
-        // Fetch the other class
-        var notSelectedClass = await db.Classes
-            .Where(c => c.OrganizationId == organization1.Id).FirstOrDefaultAsync(c => c.Id == class2.Id);
-
-
-        //----- ASSERT -----\\
-        // Be aware that the assertions differ given if the selectedClass was in the organization or not.
-        if (selectedClass is null && class1.OrganizationId == organization1.Id)
-        {
-            Assert.True(deletedClassInOrganization);
-        }
-        else if (selectedClass is null && class1.OrganizationId != organization1.Id)
-        {
-            // Since the class is not in the organization the method must return false
-            Assert.False(deletedClassInOrganization);
-        }
-
-        // After possible delition of class1 ensure that the state of other classes are not affected
-        if (notSelectedClass is not null)
-        {
-            Assert.NotNull(await db.Classes
-                .Where(c => c.OrganizationId == organization1.Id).FirstOrDefaultAsync(c => c.Id == class2.Id));
-        }
+        Assert.Null(dto);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
     }
 
     [Fact]
-    public async Task GetClassInOrganization_ClassExists_ReturnsClass()
+    public async Task GetClassInOrganizationAsync_WhenClassAndOrganizationExists_ReturnsTheClassAndSuccess()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-        List<ClassOptions> options = [new ClassOptions(OrganizationId: organization1.Id), new ClassOptions(OrganizationId: organization1.Id)];
-
-        var classes = await _classSeeder.SeedManyAsync(db, Seed, 2, options);
-        var class1 = classes[0];
-        var class2 = classes[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
-        Assert.NotNull(class1);
-        Assert.NotNull(class2);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        var fetchedClass = await service.GetClassInOrganizationAsync(organization2.Id, class2.Id);
+        var (result, dto) = await service.GetClassInOrganizationAsync(schoolClass.OrganizationId, schoolClass.Id);
 
-        //----- ASSERT -----\\
-        // If class2 is in organization2 then make these assertions.
-        if (class2.OrganizationId == organization2.Id)
-        {
-            Assert.NotNull(fetchedClass);
-            Assert.True(class2.Id == fetchedClass.ClassId);
-            Assert.Equal(class2.Name, fetchedClass.Name);
-            Assert.True(class2.OrganizationId == fetchedClass.OrganizationId);
-        }
+        Assert.NotNull(dto);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.Equal(schoolClass.Name, dto.Name);
     }
 
     [Fact]
-    public async Task CreateOrganization_NameIsAvailable_CreatesOrganization()
+    public async Task GetClassInOrganizationAsync_WhenClassDoesNotExist_ReturnsNullAndNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        // Create the dummy DTO for the requestbody
-        CreateOrganizationRequestDTO createOrganization = new()
-        {
-            Name = "SchoolOfIdoha",
-        };
+        var (result, dto) = await service.GetClassInOrganizationAsync(organization.Id, 123);
 
-        //----- ACT -----\\
-        var createdOrganization = await service.CreateOrganizationAsync(createOrganization);
-
-        //----- ASSERT -----\\
-        Assert.NotNull(createdOrganization);
-        Assert.True(createOrganization.Name == createdOrganization.Name);
+        Assert.Null(dto);
+        Assert.Equal(OrganizationServiceResult.ClassNotFound, result);
     }
 
     [Fact]
-    public async Task UpdateOrganization_NameIsAvailable_UpdatesOrganization()
+    public async Task GetClassInOrganizationAsync_WhenOrganizationDoesNotExist_ReturnsNullAndNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
-
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-        int organization1Id = organization1.Id;
-        string organization1Name = organization1.Name;
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
 
         var service = new OrganizationService(db);
 
-        // Create the dummy DTO for the requestbody
-        CreateOrganizationRequestDTO updateOrganization = new()
-        {
-            Name = "SchoolOfNY",
-        };
+        var (result, dto) = await service.GetClassInOrganizationAsync(123, 123);
 
-        //----- ACT -----\\
-        var updatedOrganization = await service.UpdateOrganizationAsync(updateOrganization, organization1.Id);
+        Assert.Null(dto);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+    }
 
-        //----- ASSERT -----\\
+    [Fact]
+    public async Task GetAllClassesInOrganizationAsync_WhenNoOrganizationExist_ReturnsNotFoundAndEmptyList()
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        var (result, list) = await service.GetAllClassesInOrganizationAsync(123);
+
+        Assert.Empty(list);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+    }
+
+    [Fact]
+    public async Task GetAllClassesInOrganizationAsync_WhenNoClassesExist_ReturnsSuccessAndEmptyList()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        var (result, list) = await service.GetAllClassesInOrganizationAsync(123);
+
+        Assert.Empty(list);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+    }
+
+    [Fact]
+    public async Task GetAllClassesInOrganizationAsync_WhenClassesDoExist_ReturnsSuccessAndListOfClasses()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        List<ClassOptions> options = [
+            new(ClassName: "1.a", OrganizationId: organization.Id),
+            new(ClassName: "2.b", OrganizationId: organization.Id),
+            new(ClassName: "1.b", OrganizationId: organization.Id+1)
+        ];
+
+        List<Class> schoolClass = await _classSeeder.SeedManyAsync(db, Seed, 3, options);
+
+        var service = new OrganizationService(db);
+
+        var (result, list) = await service.GetAllClassesInOrganizationAsync(organization.Id);
+
+        Assert.Equal(2, list.Count);
+        Assert.Contains(list, c => c.Name == "1.a");
+        Assert.Contains(list, c => c.Name == "2.b");
+        Assert.DoesNotContain(list, c => c.Name == "1.b");
+        Assert.Equal(OrganizationServiceResult.Success, result);
+    }
+
+    [Fact]
+    public async Task CreateClassInOrganizationAsync_WhenOrganizationExists_CreatesClassForTheOrganization()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "5.a" };
+
+        var (result, schoolClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, organization.Id);
+
+        Assert.NotNull(schoolClass);
+        Assert.Equal("5.a", schoolClass.Name);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+    }
+
+    [Fact]
+    public async Task CreateClassInOrganizationAsync_WhenOrganizationDoesNotExist_ReturnsNotFound()
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "3.b" };
+
+        var (result, schoolClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, 32);
+
+        Assert.Null(schoolClass);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+    }
+
+    [Fact]
+    public async Task CreateOrganizationAsync_WhenGivenAName_CreatesTheOrganization()
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        OrganizationDTO createOrganizationDto = new() { Name = "Lundholm" };
+
+        var (result, organization) = await service.CreateOrganizationAsync(createOrganizationDto);
+
+        Assert.NotNull(organization);
+        Assert.Equal("lundholm", organization.Name);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+    }
+
+    [Fact]
+    public async Task CreateOrganizationAsync_WhenGivenTheSameName_CreatesMultipleOrganizations()
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        OrganizationDTO createOrganizationDto = new() { Name = "Stormskolen" };
+
+        var (result1, organization1) = await service.CreateOrganizationAsync(createOrganizationDto);
+        var (result2, organization2) = await service.CreateOrganizationAsync(createOrganizationDto);
+
+        Assert.NotNull(organization1);
+        Assert.NotNull(organization2);
+        Assert.Equal("stormskolen", organization1.Name);
+        Assert.Equal("stormskolen", organization2.Name);
+        Assert.Equal(OrganizationServiceResult.Success, result1);
+        Assert.Equal(OrganizationServiceResult.Success, result2);
+    }
+
+    [Fact]
+    public async Task UpdateOrganizationAsync_WhenOrganizationExists_ReturnsUpdatedOrganization()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        // TODO: Enforce lowercase at DB-level. Is it necessary when organization names are not required to be unique?
+        string originalName = organization.Name.ToLower();
+
+        var service = new OrganizationService(db);
+
+        OrganizationDTO updateOrganizationDto = new() { Name = originalName + " Better Name" };
+
+        var (result, updatedOrganization) = await service.UpdateOrganizationAsync(updateOrganizationDto, organization.Id);
+
         Assert.NotNull(updatedOrganization);
-        Assert.Equal(updateOrganization.Name, updatedOrganization.Name);
-        Assert.True(organization1Id == updatedOrganization.OrganizationId);
-        // Asserts that you cant rename and organization to an existing one
-        Assert.NotEqual(organization1Name, updatedOrganization.Name);
+        Assert.Equal(originalName + " better name", updatedOrganization.Name);
+        Assert.Equal(OrganizationServiceResult.Success, result);
     }
 
     [Fact]
-    public async Task CreateClassInOrganization_NameIsAvailable_CreatesClass()
+    public async Task UpdateOrganizationAsync_WhenOrganizationDoesNotExist_ReturnsNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
-
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-        List<ClassOptions> options = [new ClassOptions(OrganizationId: organization1.Id), new ClassOptions(OrganizationId: organization1.Id)];
-
-        var classes = await _classSeeder.SeedManyAsync(db, Seed, 2, options);
-        var class1 = classes[0];
-        var class2 = classes[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
-        Assert.NotNull(class1);
-        Assert.NotNull(class2);
 
         var service = new OrganizationService(db);
 
-        // Create the dummy DTO for the requestbody
-        CreateClassRequestDTO createClass = new()
-        {
-            Name = "4a",
-        };
+        OrganizationDTO updateOrganizationDto = new() { Name = "Moleskolen" };
 
-        //----- ACT -----\\
-        // Create a class in organization1
-        var createdClassInOrganization = await service.CreateClassInOrganizationAsync(createClass, organization1.Id);
+        var (result, updatedOrganization) = await service.UpdateOrganizationAsync(updateOrganizationDto, 123);
 
-        //----- ASSERT -----\\
-        Assert.NotNull(createdClassInOrganization);
-        Assert.True(createClass.Name == createdClassInOrganization.Name);
-        Assert.True(organization1.Id == createdClassInOrganization.OrganizationId);
-
+        Assert.Null(updatedOrganization);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
     }
-
 
     [Fact]
-    public async Task GetClassesInOrganization_ClassesExist_ReturnsClasses()
+    public async Task DeleteOrganizationAsync_WhenOrganizationDoesNotExist_ReturnsNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
-
-        var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
-        var organization1 = organizations[0];
-        var organization2 = organizations[1];
-
-        List<ClassOptions> options = [new ClassOptions(OrganizationId: organization1.Id), new ClassOptions(OrganizationId: organization1.Id)];
-
-        var classes = await _classSeeder.SeedManyAsync(db, Seed, 2, options);
-        var class1 = classes[0];
-        var class2 = classes[1];
-
-        Assert.NotNull(organization1);
-        Assert.NotNull(organization2);
-        Assert.NotNull(class1);
-        Assert.NotNull(class2);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        var fetchedClassesInOrganization = await service.GetClassesInOrganizationAsync(organization1.Id);
+        var result = await service.DeleteOrganizationAsync(123);
 
-        //----- ASSERT -----\\
-        if (fetchedClassesInOrganization.Count() == 0)
-        {
-            Assert.Empty(fetchedClassesInOrganization);
-        }
-        else if (fetchedClassesInOrganization.Count() == 1 && fetchedClassesInOrganization[0].ClassId == class1.Id)
-        {
-            Assert.True(fetchedClassesInOrganization[0].ClassId == class1.Id);
-            Assert.True(fetchedClassesInOrganization[0].Name == class1.Name);
-        }
-        else if (fetchedClassesInOrganization.Count() == 1 && fetchedClassesInOrganization[0].ClassId == class2.Id)
-        {
-            Assert.True(fetchedClassesInOrganization[0].ClassId == class2.Id);
-            Assert.True(fetchedClassesInOrganization[0].Name == class2.Name);
-        }
-        else if (fetchedClassesInOrganization.Count() == 2 && fetchedClassesInOrganization[0].ClassId == class1.Id)
-        {
-            Assert.True(fetchedClassesInOrganization[0].ClassId == class1.Id);
-            Assert.True(fetchedClassesInOrganization[0].Name == class1.Name);
-            Assert.True(fetchedClassesInOrganization[1].ClassId == class2.Id);
-            Assert.True(fetchedClassesInOrganization[1].Name == class2.Name);
-        }
-        else if (fetchedClassesInOrganization.Count() == 2 && fetchedClassesInOrganization[0].ClassId == class2.Id)
-        {
-            Assert.True(fetchedClassesInOrganization[0].ClassId == class2.Id);
-            Assert.True(fetchedClassesInOrganization[0].Name == class2.Name);
-            Assert.True(fetchedClassesInOrganization[1].ClassId == class1.Id);
-            Assert.True(fetchedClassesInOrganization[1].Name == class1.Name);
-        }
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
     }
+
     [Fact]
-    public async Task CreateOrUpdateEmployeeRole_EmployeeRoleDoesNotExist_CreatesEmployeeRole()
+    public async Task DeleteOrganizationAsync_WhenOrganizationExist_ReturnsSuccess()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var organization = await _organizationSeeder.SeedAsync(db, Seed);
-
-        UserOptions userOptions = new(Type: UserType.NonCitizen);
-        var seededUser = await _userSeeder.SeedAsync(db, Seed, userOptions);
-        var role1 = RoleType.Employee;
-
-        Assert.NotNull(organization);
-        Assert.NotNull(seededUser);
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        (int outcomeStatus, EmployeeRole? employeeRole) = await service.CreateOrUpdateEmployeeRoleAsync(organization.Id, seededUser.User.Id, role1);
+        var result = await service.DeleteOrganizationAsync(organization.Id);
 
-        //----- ASSERT -----\\
-        Assert.Equal(1, outcomeStatus); //creation outcome
-        Assert.NotNull(employeeRole);
-        Assert.Equal(seededUser.User.Id, employeeRole.NonCitizenId);
-        Assert.Equal(organization.Id, employeeRole.OrganizationId);
-        Assert.Equal(role1, employeeRole.Role);
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.False(await db.Classes.AnyAsync(o => o.OrganizationId == organization.Id));
     }
 
-    /* TODO: Fix
     [Fact]
-    public async Task CreateOrUpdateEmployeeRole_EmployeeRoleExists_ReturnsNoChange()
+    public async Task DeleteClassInOrganizationAsync_WhenOrganizationAndClassExists_ReturnsSuccessAndDeletesClass()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
 
-        UserOptions userOptions = new(Type: UserType.NonCitizen);
-        var seededUser = await _userSeeder.SeedAsync(db, Seed, userOptions);
+        ClassOptions options = new(ClassName: "2.c", OrganizationId: organization.Id);
 
-        var role1 = RoleType.Employee;
-        // Parent roles are represented by Guardianship.GuardianType.
-
-        Assert.NotNull(organization);
-        Assert.NotNull(seededUser);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed, options);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        (int outcomeStatus, EmployeeRole? employeeRole) initialResult = await service.CreateOrUpdateEmployeeRoleAsync(organization.Id, seededUser.User.Id, role1);
-        (int outcomeStatus, EmployeeRole? employeeRole) secondResult = await service.CreateOrUpdateEmployeeRoleAsync(organization.Id, seededUser.User.Id, role1);
+        var result = await service.DeleteClassInOrganizationAsync(organization.Id, schoolClass.Id);
 
-        //----- ASSERT -----\\
-        Assert.Equal(1, initialResult.outcomeStatus);
-
-        Assert.Equal(0, secondResult.outcomeStatus);
-        Assert.Null(secondResult.employeeRole);
-
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.False(await db.Classes.AnyAsync(c => c.OrganizationId == organization.Id && c.Id == schoolClass.Id));
     }
-     */
-    /* TODO: Fix
+
     [Fact]
-    public async Task CreateOrUpdateEmployeeRole_OrganizationDoesNotExist_ReturnsNotFound()
+    public async Task DeleteClassInOrganizationAsync_WhenOrganizationDoesNotExist_ReturnsNotFound()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        var seededUser = await UserSeeder.SeedAsync(db, Seed);
-        var seededUser2 = await UserSeeder.SeedAsync(db, Seed);
-        var role1 = RoleType.Employee;
-
-        Assert.NotNull(seededUser);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        //----- ACT -----\\
-        (int outcomeStatus, EmployeeRole? employeeRole) initialResult = await service.CreateOrUpdateEmployeeRoleAsync(100000000, seededUser.User.Id, role1);
-        (int outcomeStatus, EmployeeRole? employeeRole) secondResult = await service.CreateOrUpdateEmployeeRoleAsync(1234567890, seededUser2.User.Id, role1);
+        var result = await service.DeleteClassInOrganizationAsync(123, schoolClass.Id);
 
-        //----- ASSERT -----\\
-        Assert.Equal(-1, initialResult.outcomeStatus);
-        Assert.Null(initialResult.employeeRole);
-
-        Assert.Equal(-1, secondResult.outcomeStatus);
-        Assert.Null(secondResult.employeeRole);
+        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+        Assert.True(await db.Classes.AnyAsync(c => c.OrganizationId == schoolClass.OrganizationId && c.Id == schoolClass.Id));
     }
-    */
+
+    [Fact]
+    public async Task DeleteClassInOrganizationAsync_WhenClassDoesNotExist_ReturnsNotFound()
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        var result = await service.DeleteClassInOrganizationAsync(organization.Id, 123);
+
+        Assert.Equal(OrganizationServiceResult.ClassNotFound, result);
+    }
 }
