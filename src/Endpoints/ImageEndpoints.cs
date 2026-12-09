@@ -25,16 +25,14 @@ public static class ImageEndpoints
     }
 
     // GET images with a specific Citizen id and returns a list with all images
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenIdAsync(int citizenId, ImageService imageService, ClaimsPrincipal currentUser)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesByCitizenIdAsync(int citizenId, ImageService imageService, ClaimsPrincipal currentUser)
     {
-        var images = await imageService.GetImagesByCitizenIdAsync(citizenId, currentUser);
-        return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
+        return await imageService.GetImagesByCitizenIdAsync(citizenId, currentUser);
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByClassIdAsync(int classId, ImageService imageService, ClaimsPrincipal currentUser)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesByClassIdAsync(int classId, ImageService imageService, ClaimsPrincipal currentUser)
     {
-        var images = await imageService.GetImagesByClassIdAsync(classId, currentUser);
-        return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
+        return await imageService.GetImagesByClassIdAsync(classId, currentUser);
     }
 
     private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByOrganizationIdAsync(int organizationId, ImageService imageService)

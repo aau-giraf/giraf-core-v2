@@ -47,17 +47,23 @@ public class ImageService(AppDbContext db)
         return accessResult.Result is ProblemHttpResult problem ? problem : TypedResults.Ok(ConvertImageToResponseDTO(image));
     }
 
-    public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int citizenId, ClaimsPrincipal currentUser)
+    public async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesByCitizenIdAsync(int citizenId, ClaimsPrincipal currentUser)
     {
         bool citizenExists = await _db.Citizens.AnyAsync(c => c.Id == citizenId);
 
-        if (!citizenExists) return null;
+        if (!citizenExists) return TypedResults.Problem(
+            detail: $"Citizen ID: {citizenId} does not exist in the database!",
+            statusCode: StatusCodes.Status404NotFound
+        );
 
         int userId = JwtConverter.ConvertClaimToUserId(currentUser);
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
-        if (user is null) return null;
+        if (user is null) return TypedResults.Problem(
+            detail: $"Signed in user is not in the database! User ID: {userId}",
+            statusCode: StatusCodes.Status404NotFound
+        ); ;
 
         List<Image> images = [];
 
@@ -74,7 +80,12 @@ public class ImageService(AppDbContext db)
                                                                     .Where(g => g.GuardianId == nonCitizen.Id)
                                                                     .Select(g => g.CitizenId)
                                                                     .ToListAsync();
-            if (accessibleCitizenIds.Count == 0) return null;
+
+            if (accessibleCitizenIds.Count == 0) return TypedResults.Problem(
+                detail: $"Signed in user is not in any guardianships! User ID: {userId}",
+                statusCode: StatusCodes.Status404NotFound
+            );
+
             // include all images where citizen id is not null and it matches.
             images = await _db.Images
                 .AsNoTracking()
@@ -83,51 +94,72 @@ public class ImageService(AppDbContext db)
         }
         else
         {
-            return null;
+            return TypedResults.Problem(
+                detail: "User not a valid subclass of 'User' in the database!",
+                statusCode: StatusCodes.Status500InternalServerError
+            );
         }
 
-        return ConvertImagesToResponseDTOs(images);
+        return TypedResults.Ok(ConvertImagesToResponseDTOs(images));
     }
 
-    public async Task<List<ImageResponseDTO>?> GetImagesByClassIdAsync(int classId, ClaimsPrincipal currentUser)
+    public async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesByClassIdAsync(int classId, ClaimsPrincipal currentUser)
     {
         bool classExists = await _db.Classes.AnyAsync(c => c.Id == classId);
 
-        if (!classExists) return null;
+        if (!classExists) return TypedResults.Problem(
+            detail: $"Class ID: {classId} does not exist in the database!",
+            statusCode: StatusCodes.Status404NotFound
+        );
 
         int userId = JwtConverter.ConvertClaimToUserId(currentUser);
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
-        if (user is null) return null;
+        if (user is null) return TypedResults.Problem(
+            detail: $"User ID: {userId} does not exist in the database!",
+            statusCode: StatusCodes.Status404NotFound
+        );
 
         List<Image> images = [];
 
         if (user is Citizen citizen)
         {
-            if (citizen.ClassId != classId) return null;
+            if (citizen.ClassId != classId) return TypedResults.Problem(
+                detail: $"User ID: {userId} is not in the supplied class. Class ID: {classId}!",
+                statusCode: StatusCodes.Status403Forbidden
+            ); ;
 
             images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
         }
         else if (user is NonCitizen nonCitizen)
         {
             var nonCitizenDetails = await LoadNonCitizenAccessDetailsAsync(nonCitizen);
-            if (nonCitizenDetails is null) return null;
+            if (nonCitizenDetails is null) return TypedResults.Problem(
+                detail: $"User ID: {userId} is not in any guardianship nor employee role!",
+                statusCode: StatusCodes.Status404NotFound
+            );
 
             bool hasAccess = nonCitizenDetails.Guardianships.Any(g => g.Citizen?.ClassId == classId)
                             || nonCitizenDetails.EmployeeRoles.SelectMany(r => r.ClassRoles).Any(cr => cr.ClassId == classId);
 
-            if (!hasAccess) return null;
+            if (!hasAccess) return TypedResults.Problem(
+                detail: $"User ID: {userId} does not have access to requested class' images! Class ID: {classId}",
+                statusCode: StatusCodes.Status403Forbidden
+            );
 
             images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
         }
         else
         {
-            return null;
+            return TypedResults.Problem(
+                detail: "User not a valid subclass of 'User' in the database!",
+                statusCode: StatusCodes.Status500InternalServerError
+            );
         }
 
 
-        return ConvertImagesToResponseDTOs(images);
+        return TypedResults.Ok(ConvertImagesToResponseDTOs(images));
     }
 
     public async Task<List<ImageResponseDTO>?> GetImagesByOrganizationIdAsync(int organizationId)
