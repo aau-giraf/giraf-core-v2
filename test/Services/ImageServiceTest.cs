@@ -9,6 +9,97 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     private readonly ClassSeeder _classSeeder = new();
 
     [Fact]
+    public async Task GetImageByTicketId_ImageExists_ReturnsImage()
+    {
+        await using var db = CreateDbContext();
+
+        var imageBytes = new byte[] { 1, 2, 3, 4 };
+        var imagePath = Path.GetTempFileName();
+        const string ticketId = "existing-image";
+
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, imageBytes);
+
+            var image = new Image
+            {
+                Path = imagePath,
+                OriginApp = OriginApp.Foodplanner,
+                OrganizationId = 1,
+                TicketId = ticketId,
+                TitleDa = "Dansk titel",
+                TitleEn = "English title"
+            };
+            db.Images.Add(image);
+            await db.SaveChangesAsync();
+
+            var service = new ImageService(db);
+
+            var result = await service.GetImageByTicketIdAsync(
+                ticketId,
+                new ClaimsPrincipal(new ClaimsIdentity()));
+
+            var response = Assert.IsType<Ok<ImageResponseDTO>>(result.Result).Value;
+            Assert.Equal(image.Id, response.ImageId);
+            Assert.Equal(image.TitleDa, response.TitleDa);
+            Assert.Equal(image.TitleEn, response.TitleEn);
+            Assert.Equal(Convert.ToBase64String(imageBytes), response.Base64File);
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImageByTicketId_ImageDoesNotExist_ReturnsNotFound()
+    {
+        await using var db = CreateDbContext();
+        var service = new ImageService(db);
+
+        var result = await service.GetImageByTicketIdAsync(
+            "missing-image",
+            new ClaimsPrincipal(new ClaimsIdentity()));
+
+        var notFound = Assert.IsType<NotFound<string>>(result.Result);
+        Assert.Equal("Image could not be found based in ID: missing-image", notFound.Value);
+    }
+
+    [Fact]
+    public async Task GetImageByTicketId_UserDoesNotHaveAccess_ReturnsForbidden()
+    {
+        await using var db = CreateDbContext();
+        var seededCitizens = await _userSeeder.SeedManyAsync(
+            db,
+            Seed,
+            2,
+            [new(Type: UserType.Citizen), new(Type: UserType.Citizen)]);
+        var requestingCitizen = seededCitizens[0].User;
+        var imageOwner = seededCitizens[1].User;
+
+        db.Images.Add(new Image
+        {
+            Path = "unused-image-file",
+            OriginApp = OriginApp.VTA,
+            OrganizationId = 1,
+            CitizenId = imageOwner.Id,
+            TicketId = "inaccessible-image"
+        });
+        await db.SaveChangesAsync();
+
+        var currentUser = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, requestingCitizen.Id.ToString())],
+            "test"));
+        var service = new ImageService(db);
+
+        var result = await service.GetImageByTicketIdAsync("inaccessible-image", currentUser);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+        Assert.Equal($"User ID: {requestingCitizen.Id} does not have access to this image!", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
     public async Task GetImageByTicketId_NonCitizenHasGuardianshipAndClassRole_ReturnsRelatedImages()
     {
         await using var db = CreateDbContext();
@@ -116,8 +207,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen = await _userSeeder.SeedAsync(db, Seed);
         List<ImageOptions> options = [
             new(ClassId: null, CitizenId: citizen.User.Id),
-            new(ClassId: null, CitizenId: citizen.User.Id),
-            new(ClassId: null, CitizenId: citizen.User.Id)
+                new(ClassId: null, CitizenId: citizen.User.Id),
+                new(ClassId: null, CitizenId: citizen.User.Id)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, options);
         var service = new ImageService(db);
@@ -153,14 +244,14 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         List<ImageOptions> opt1 = [
             new(ClassId: null, CitizenId: citizen1.User.Id),
-            new(ClassId: null, CitizenId: citizen1.User.Id),
-            new(ClassId: null, CitizenId: citizen1.User.Id)
+                new(ClassId: null, CitizenId: citizen1.User.Id),
+                new(ClassId: null, CitizenId: citizen1.User.Id)
         ];
 
         List<ImageOptions> opt2 = [
             new(ClassId: null, CitizenId: citizen2.User.Id),
-            new(ClassId: null, CitizenId: citizen2.User.Id),
-            new(ClassId: null, CitizenId: citizen2.User.Id)
+                new(ClassId: null, CitizenId: citizen2.User.Id),
+                new(ClassId: null, CitizenId: citizen2.User.Id)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
@@ -210,8 +301,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var class_ = await _classSeeder.SeedAsync(db, Seed);
         List<ImageOptions> opt = [
             new(ClassId: class_.Id, CitizenId: null),
-            new(ClassId: class_.Id, CitizenId: null),
-            new(ClassId: class_.Id, CitizenId: null)
+                new(ClassId: class_.Id, CitizenId: null),
+                new(ClassId: class_.Id, CitizenId: null)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
         var service = new ImageService(db);
@@ -247,14 +338,14 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         List<ImageOptions> opt1 = [
             new(ClassId: class1.Id, CitizenId: null),
-            new(ClassId: class1.Id, CitizenId: null),
-            new(ClassId: class1.Id, CitizenId: null)
+                new(ClassId: class1.Id, CitizenId: null),
+                new(ClassId: class1.Id, CitizenId: null)
         ];
 
         List<ImageOptions> opt2 = [
             new(ClassId: class2.Id, CitizenId: null),
-            new(ClassId: class2.Id, CitizenId: null),
-            new(ClassId: class2.Id, CitizenId: null)
+                new(ClassId: class2.Id, CitizenId: null),
+                new(ClassId: class2.Id, CitizenId: null)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
@@ -291,8 +382,8 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
         List<ImageOptions> opt = [
             new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id)
+                new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
+                new(ClassId: null, CitizenId: null, OrganizationId: organization.Id)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
         var service = new ImageService(db);
@@ -328,14 +419,14 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         List<ImageOptions> opt1 = [
             new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id)
+                new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
+                new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id)
         ];
 
         List<ImageOptions> opt2 = [
             new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
-            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id)
+                new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
+                new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
@@ -537,13 +628,13 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var classes = await _classSeeder.SeedManyAsync(db, Seed, 2,
         [
             new(OrganizationId: organizations[0].Id),
-            new(OrganizationId: organizations[1].Id),
-        ]);
+                new(OrganizationId: organizations[1].Id),
+            ]);
         var citizens = await _userSeeder.SeedManyAsync(db, Seed, 2,
         [
             new(ClassId: classes[0].Id),
-            new(ClassId: classes[1].Id),
-        ]);
+                new(ClassId: classes[1].Id),
+            ]);
 
         // The image belongs to the second citizen, so "the first citizen in the table" would be wrong
         var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: null, ClassId: null, CitizenId: citizens[1].User.Id));
