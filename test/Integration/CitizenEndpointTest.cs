@@ -15,11 +15,11 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
 
     //HelperFunction for auth
-    private HttpClient CreateAuthenticatedClient(User user, params RoleType[] roles)
+    private HttpClient CreateAuthenticatedClient(User user, RoleType[] roles, GuardianType[]? guardianTypes = null)
     {
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(user, roles));
+            new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(user, roles, guardianTypes));
         return client;
     }
 

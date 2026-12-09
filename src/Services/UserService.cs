@@ -198,6 +198,17 @@ public class UserService(AppDbContext db)
             _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
         };
 
+        List<GuardianType> guardianTypes = user switch
+        {
+            NonCitizen => await _db.Guardianships
+                .Where(gs => gs.GuardianId == user.Id)
+                .Select(gs => gs.GuardianType)
+                .Distinct()
+                .ToListAsync(),
+            Citizen => [],
+            _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
+        };
+
         TokenProvider tokenProvider = new();
 
         return new LoginResponseDTO
@@ -205,7 +216,7 @@ public class UserService(AppDbContext db)
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username,
-            Jwt = tokenProvider.Create(user, roles)
+            Jwt = tokenProvider.Create(user, roles, guardianTypes)
         };
     }
 }
