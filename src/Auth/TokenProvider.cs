@@ -10,7 +10,8 @@ namespace giraf_core_v2.Auth;
 
 public sealed class TokenProvider()
 {
-    public string Create(User user, IEnumerable<RoleType> roles)
+    // Roles and guardianTypes are optional: a user without any yields a token with no role/guardian claims.
+    public string Create(User user, IEnumerable<RoleType>? roles = null, IEnumerable<GuardianType>? guardianTypes = null)
     {
         // Create signing credentials based on the JWT secret using HMAC-SHA256.
         // The signing credentials are used to validate the token on the receivers end.
@@ -23,16 +24,22 @@ public sealed class TokenProvider()
         string[] audiences = audiencesString.Split(",");
 
         // Provide details necessary to generate the JWT.
-        var roleClaims = roles
+        var roleClaims = (roles ?? [])
             .Distinct()
             .Select(role => new Claim("role", role.ToString()));
+
+        // Provide details necessary to generate the JWT.
+        var guardianClaims = (guardianTypes ?? [])
+            .Distinct()
+            .Select(guardian => new Claim("guardian", guardian.ToString()));
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity([
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
                 new Claim(JwtRegisteredClaimNames.Name, user.FirstName),
-                .. roleClaims
+                .. roleClaims,
+                .. guardianClaims
             ]),
             Expires = DateTime.UtcNow.AddMilliseconds(double.Parse(Env.Get("JWT_MAX_AGE_MS"))),
             SigningCredentials = credentials,

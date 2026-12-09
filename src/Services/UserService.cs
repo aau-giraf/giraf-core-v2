@@ -7,10 +7,7 @@ public enum UserServiceResult
     Forbidden,
     CanNotDeleteSelf,
     UsernameTaken,
-    EmailTaken,
-    EmailNotAllowedForCitizen,
     WrongPassword,
-    WrongOldEmail
 }
 
 public class UserService(AppDbContext db)
@@ -58,7 +55,6 @@ public class UserService(AppDbContext db)
             FirstName = user.FirstName,
             LastName = user.LastName,
             UserName = user.Username,
-            Email = user is NonCitizen nonCitizen ? nonCitizen.Email : null,
             OrganizationIds = organizationIds
         };
     }
@@ -81,21 +77,10 @@ public class UserService(AppDbContext db)
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
         return UserServiceResult.Succes;
-
-        // Return true on successful delete.
-        /* if (await _db.Users.FindAsync(id) is User user)
-        {
-            _db.Users.Remove(user);
-            await _db.SaveChangesAsync();
-            return true;
-        }
-
-        return false; */
     }
 
     public async Task<User?> UpdateCurrentUserAsync(int id, UpdateUserRequestDTO inputUser)
     {
-        // TODO: Hvem må kalde endpointet? Og husk citizens ikke har emails. Admin skal kunne og Guardianship
         var user = await _db.Users.FindAsync(id);
 
         // Return null if user does not exist.
@@ -119,7 +104,7 @@ public class UserService(AppDbContext db)
         {
             if (await _db.Users.AnyAsync(u => u.Username == inputUser.Username))
             {
-                // hvad skal kalderen få af svar hvis brugernavn er taget? samme med email.
+                // hvad skal kalderen få af svar hvis brugernavn er taget?
             }
             else
             {
@@ -158,37 +143,6 @@ public class UserService(AppDbContext db)
         return 2;
     }
 
-    public async Task<UserServiceResult> UpdateUserEmailAsync(int id, UpdateUserEmailDTO updateEmail)
-    {
-        var user = await _db.Users.FindAsync(id);
-        if (user is null)
-            return UserServiceResult.NotFound;
-
-        if (user is not NonCitizen nonCitizen)
-            return UserServiceResult.EmailNotAllowedForCitizen;
-
-        if (!BCrypt.Net.BCrypt.Verify(updateEmail.Password, user.Password))
-            return UserServiceResult.WrongPassword;
-
-        if (!string.Equals(updateEmail.OldEmail, nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
-            return UserServiceResult.WrongOldEmail;
-
-        var newEmail = updateEmail.NewEmail.Trim().ToLowerInvariant();
-        var oldEmail = updateEmail.OldEmail.Trim().ToLowerInvariant();
-
-        if (!string.Equals(updateEmail.OldEmail.Trim(), nonCitizen.Email, StringComparison.OrdinalIgnoreCase))
-            return UserServiceResult.WrongOldEmail;
-
-        if (newEmail == nonCitizen.Email)
-            return UserServiceResult.Succes;
-
-        if (await _db.Users.OfType<NonCitizen>().AnyAsync(n => n.Email == newEmail && n.Id != id))
-            return UserServiceResult.EmailTaken;
-
-        nonCitizen.Email = newEmail;
-        await _db.SaveChangesAsync();
-        return UserServiceResult.Succes;
-    }
 
     public async Task<LoginResponseDTO?> LoginAsync(LoginRequestDTO loginRequestDTO)
     {
@@ -211,6 +165,17 @@ public class UserService(AppDbContext db)
             _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
         };
 
+        List<GuardianType> guardianTypes = user switch
+        {
+            NonCitizen => await _db.Guardianships
+                .Where(gs => gs.GuardianId == user.Id)
+                .Select(gs => gs.GuardianType)
+                .Distinct()
+                .ToListAsync(),
+            Citizen => [],
+            _ => throw new Exception("User is neither of type Citizen nor NonCitizen")
+        };
+
         TokenProvider tokenProvider = new();
 
         return new LoginResponseDTO
@@ -218,7 +183,7 @@ public class UserService(AppDbContext db)
             FirstName = user.FirstName,
             LastName = user.LastName,
             Username = user.Username,
-            Jwt = tokenProvider.Create(user, roles)
+            Jwt = tokenProvider.Create(user, roles, guardianTypes)
         };
     }
 }

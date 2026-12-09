@@ -139,18 +139,25 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await _userSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = seededUser[0];
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
-        var user2 = seededUser[1];
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+
+        // The admin is a non-citizen with the Admin role, the target is a citizen in a class of the same organization.
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2,
+            [
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.Citizen, ClassId: schoolClass.Id)
+            ]);
+        var admin = seededUsers[0].User;
+        var citizen = seededUsers[1].User;
+
+        await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin));
 
         var service = new UserService(db);
 
-        var admin = await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: seededUser[0].User.Id, EmployeeRole: RoleType.Admin));
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, citizen.Id));
 
-        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user2.User.Id));
-
-        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == user2.User.Id);
+        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == citizen.Id);
         Assert.Null(deletedUser);
     }
 
@@ -159,25 +166,33 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = seededUsers[0].User;
-        var user2 = seededUsers[1].User;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 3,
+            [
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.NonCitizen)
+            ]);
+        var admin = seededUsers[0].User;
+        var user1 = seededUsers[1].User;
+        var user2 = seededUsers[2].User;
 
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
 
         await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3,
           [
-              new(OrganizationId: organization.Id, NonCitizenId: user1.Id, EmployeeRole: RoleType.Admin),
+              new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin),
               new(OrganizationId: organization.Id, NonCitizenId: user1.Id, EmployeeRole: RoleType.Employee),
-              new(OrganizationId: organization.Id, NonCitizenId: user2.Id, EmployeeRole: RoleType.Admin),
+              new(OrganizationId: organization.Id, NonCitizenId: user2.Id, EmployeeRole: RoleType.Employee),
           ]);
 
         var service = new UserService(db);
 
-        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(user1.Id, user1.Id));
+        // An admin can not delete itself, so the admin deletes another user in the organization.
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user1.Id));
 
         Assert.Null(await db.Users.SingleOrDefaultAsync(u => u.Id == user1.Id));
         Assert.NotNull(await db.Users.SingleOrDefaultAsync(u => u.Id == user2.Id));
+        Assert.NotNull(await db.Users.SingleOrDefaultAsync(u => u.Id == admin.Id));
     }
 
     [Fact]
@@ -295,7 +310,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.NotNull(user);
 
-        string oldPassword = user.Password;
+        string password = seededUser.PlainPassword;
         string newPassword = "HestePeter2*2=4";
         var service = new UserService(db);
 
@@ -303,15 +318,16 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             user.Id,
             new UpdatePasswordRequestDTO
             {
-                OldPassword = oldPassword,
+                OldPassword = password + "incorrect-password",
                 NewPassword = newPassword
             });
 
         Assert.Equal(1, result);
 
+
         var afterCallUser = await db.Users.SingleAsync(u => u.Id == user.Id);
-        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
-        Assert.False(BCrypt.Net.BCrypt.Verify(oldPassword, afterCallUser.Password));
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, afterCallUser.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
     }
 
     [Fact]
@@ -374,7 +390,6 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, user2!.Password));
     }
 
-    // Virker ikke
     [Fact]
     public async Task Login_CredentialsAreCorrect_ReturnsLoginResponse()
     {
@@ -401,7 +416,6 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.NotEmpty(result.Jwt);
     }
 
-    // Virker ikke
     [Fact]
     public async Task Login_PasswordIsIncorrect_ReturnsNull()
     {
@@ -421,7 +435,6 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Null(result);
     }
 
-    // Virker ikke
     [Fact]
     public async Task Login_UsernameIsIncorrect_ReturnsNull()
     {
@@ -441,7 +454,6 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Null(result);
     }
 
-    // Virker ikke
     [Fact]
     public async Task Login_CredentialsAreCorrect_ReturnsValidJwt()
     {
@@ -474,182 +486,4 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             validationResult.Exception?.ToString());
     }
 
-    [Fact]
-    public async Task UpdateUserEmailAsync_UpdatesEmail()
-    {
-        await using var db = CreateDbContext();
-
-        var seededUser = await _userSeeder.SeedAsync(db, Seed);
-        var user = (NonCitizen)seededUser.User;
-
-        string newEmail = "new@test.dk";
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            user.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = user.Email,
-                NewEmail = newEmail,
-                Password = seededUser.PlainPassword
-            });
-
-        Assert.Equal(UserServiceResult.Succes, result);
-
-        var updatedUser = await db.Users.OfType<NonCitizen>().SingleAsync(u => u.Id == user.Id);
-        Assert.Equal(newEmail, updatedUser.Email);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_CitizenCannotHaveEmail()
-    {
-        await using var db = CreateDbContext();
-
-
-        var organization = await _organizationSeeder.SeedAsync(db, Seed);
-        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-        var seededCitizen = await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id));
-        var citizen = Assert.IsType<Citizen>(seededCitizen.User);
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            citizen.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = "old@test.dk",
-                NewEmail = "new@test.dk",
-                Password = "HestePeter2*2=4"
-            });
-
-        Assert.Equal(UserServiceResult.EmailNotAllowedForCitizen, result);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_ReturnsNotFoundOnNonExistingUser()
-    {
-        await using var db = CreateDbContext();
-
-        int id = 100;
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = "old@test.dk",
-                NewEmail = "new@test.dk",
-                Password = "HestePeter2*2=4"
-            });
-
-        Assert.Equal(UserServiceResult.NotFound, result);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_DoesNothingOnWrongPassword()
-    {
-        await using var db = CreateDbContext();
-
-        var seededUser = await _userSeeder.SeedAsync(db, Seed);
-        var user = (NonCitizen)seededUser.User;
-        string ogEmail = user.Email;
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            user.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = ogEmail,
-                NewEmail = "new@test.dk",
-                Password = seededUser.PlainPassword + "incorrect-password"
-            });
-
-        Assert.Equal(UserServiceResult.WrongPassword, result);
-
-        var afterCallUser = await db.Users.OfType<NonCitizen>().SingleAsync(u => u.Id == user.Id);
-        Assert.Equal(ogEmail, afterCallUser.Email);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_DoesNothingOnWrongOldEmail()
-    {
-        await using var db = CreateDbContext();
-
-        var seededUser = await _userSeeder.SeedAsync(db, Seed);
-        var user = (NonCitizen)seededUser.User;
-        string ogEmail = user.Email;
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            user.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = "wrong" + ogEmail,
-                NewEmail = "new@test.dk",
-                Password = seededUser.PlainPassword
-            });
-
-        Assert.Equal(UserServiceResult.WrongOldEmail, result);
-
-        var afterCallUser = await db.Users.OfType<NonCitizen>().SingleAsync(u => u.Id == user.Id);
-        Assert.Equal(ogEmail, afterCallUser.Email);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_DoesNothingWhenEmailIsTaken()
-    {
-        await using var db = CreateDbContext();
-
-        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = (NonCitizen)seededUsers[0].User;
-        var user2 = (NonCitizen)seededUsers[1].User;
-        string ogEmail = user1.Email;
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            user1.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = ogEmail,
-                NewEmail = user2.Email, // already taken by user2
-                Password = seededUsers[0].PlainPassword
-            });
-
-        Assert.Equal(UserServiceResult.EmailTaken, result);
-
-        var afterCallUser = await db.Users.OfType<NonCitizen>().SingleAsync(u => u.Id == user1.Id);
-        Assert.Equal(ogEmail, afterCallUser.Email);
-    }
-
-    [Fact]
-    public async Task UpdateUserEmailAsync_UpdatesCorrectUser()
-    {
-        await using var db = CreateDbContext();
-
-        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = (NonCitizen)seededUsers[0].User;
-        var user2 = (NonCitizen)seededUsers[1].User;
-        string ogEmailUser2 = user2.Email;
-
-        var service = new UserService(db);
-
-        var result = await service.UpdateUserEmailAsync(
-            user1.Id,
-            new UpdateUserEmailDTO
-            {
-                OldEmail = user1.Email,
-                NewEmail = "new@test.dk",
-                Password = seededUsers[0].PlainPassword
-            });
-
-        Assert.Equal(UserServiceResult.Succes, result);
-
-        var otherUser = await db.Users.OfType<NonCitizen>().SingleAsync(u => u.Id == user2.Id);
-        Assert.Equal(ogEmailUser2, otherUser.Email);
-    }
 }

@@ -10,7 +10,7 @@ public static class CitizenEndpoints
 
         group.MapGet("/{citizenId}", GetCitizenAsync).RequireAuthorization();
         group.MapPost("", CreateCitizenAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
-        group.MapPatch("/{citizenId}", UpdateCitizenAsync).RequireAuthorization(); // Er dette rigtigt
+        group.MapPatch("/{citizenId}", UpdateCitizenAsync).RequireGuardianships(GuardianType.Primary, GuardianType.Entrusted); // Er dette rigtigt
         group.MapDelete("/{citizenId}", DeleteCitizenAsync).RequireRoles(RoleType.Admin);
     }
 

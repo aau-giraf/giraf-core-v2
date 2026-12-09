@@ -17,7 +17,6 @@ public static class UserEndpoints
         group.MapDelete("/{id:int}", DeleteCurrentUserAsync).RequireAuthorization();
         group.MapPatch("/me", UpdateCurrentUserAsync).RequireAuthorization();
         group.MapPut("/me/password", UpdateUserPasswordAsync).RequireAuthorization(); // burde password change indgå i update current user?
-        group.MapPut("/me/email", UpdateUserEmailAsync).RequireAuthorization();
         group.MapPost("/login", LoginAsync).RequireRateLimiting("rateLimitByIp");
     }
 
@@ -48,6 +47,9 @@ public static class UserEndpoints
     private static async Task<Results<BadRequest, NotFound, Ok<User>>> UpdateCurrentUserAsync(
         UserService userService, ClaimsPrincipal currentUser, [FromBody] UpdateUserRequestDTO? inputUser)
     {
+        if (inputUser is null)
+            return TypedResults.BadRequest();
+
         var user = await userService.UpdateCurrentUserAsync(GetCurrentUserIdAsync(currentUser), inputUser);
         return user == null ? TypedResults.NotFound() : TypedResults.Ok(user);
     }
@@ -62,22 +64,6 @@ public static class UserEndpoints
             1 => TypedResults.Unauthorized(),
             2 => TypedResults.NoContent(),
             _ => TypedResults.BadRequest(),
-        };
-    }
-
-    public static async Task<Results<NoContent, Conflict<string>, NotFound, BadRequest<string>>> UpdateUserEmailAsync(UserService userService, ClaimsPrincipal currentUser, [FromBody] UpdateUserEmailDTO updateEmail)
-    {
-        var result = await userService.UpdateUserEmailAsync(GetCurrentUserIdAsync(currentUser), updateEmail);
-
-        return result switch
-        {
-            UserServiceResult.Succes => TypedResults.NoContent(),
-            UserServiceResult.NotFound => TypedResults.NotFound(),
-            UserServiceResult.EmailTaken => TypedResults.Conflict("Email is already taken"),
-            UserServiceResult.WrongPassword => TypedResults.BadRequest("Wrong password"),
-            UserServiceResult.WrongOldEmail => TypedResults.BadRequest("Old email does not match"),
-            UserServiceResult.EmailNotAllowedForCitizen => TypedResults.BadRequest("Citizens can not have an email"),
-            _ => throw new InvalidOperationException($"Unexpected result: {result}")
         };
     }
 

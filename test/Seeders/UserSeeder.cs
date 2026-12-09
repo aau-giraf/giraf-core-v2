@@ -101,7 +101,8 @@ internal class UserSeeder : CustomResultSeeder<User, SeededUser, UserOptions>
             .UseSeed(seed)
             .CustomInstantiator(f =>
             {
-                var username = f.Internet.UserName();
+                // Lowercase, since login lowercases the username before lookup.
+                var username = f.Internet.UserName().ToLowerInvariant();
                 var firstName = f.Name.FirstName();
                 var lastName = f.Name.LastName();
                 var password = BCrypt.Net.BCrypt.HashPassword(
@@ -124,7 +125,8 @@ internal class UserSeeder : CustomResultSeeder<User, SeededUser, UserOptions>
                         FirstName = firstName,
                         LastName = lastName,
                         Password = password,
-                        Email = f.Internet.Email()
+                        // Lowercase, since the email update stores and compares emails in lowercase.
+                        Email = f.Internet.Email().ToLowerInvariant()
                     },
 
                     _ => throw new ArgumentOutOfRangeException(

@@ -14,10 +14,6 @@ public class UpdateUserRequestDTO
     [Length(2, 255)]
     public string? LastName { get; set; }
 
-    [MaxLength(255)]
-    [ValidEmail]
-    public string? Email { get; set; }
-
     [Length(3, 255)]
     public string? Username { get; set; }
 }
