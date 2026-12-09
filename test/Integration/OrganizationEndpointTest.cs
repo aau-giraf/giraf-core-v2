@@ -143,7 +143,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
 
         try
         {
-            var classJSON = await response.Content.ReadFromJsonAsync<ClassResponseDTO>();
+            var classJSON = await response.Content.ReadFromJsonAsync<GetClassResponseDTO>();
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.NotNull(classJSON);
             Assert.Equal(seededClass.Id, classJSON.ClassId);
@@ -243,7 +243,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
 
         try
         {
-            var classesJSON = await response.Content.ReadFromJsonAsync<List<ClassResponseDTO>>();
+            var classesJSON = await response.Content.ReadFromJsonAsync<List<GetClassResponseDTO>>();
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.NotNull(classesJSON);
             // Only the 3 classes of the requested organization are returned
@@ -281,7 +281,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
 
         try
         {
-            var classesJSON = await response.Content.ReadFromJsonAsync<List<ClassResponseDTO>>();
+            var classesJSON = await response.Content.ReadFromJsonAsync<List<GetClassResponseDTO>>();
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.NotNull(classesJSON);
             Assert.Empty(classesJSON);
@@ -335,7 +335,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             return await _organizationSeeder.SeedAsync(db, Seed);
         });
 
-        CreateClassDTO requestBody = new Faker<CreateClassDTO>().UseSeed(Seed)
+        CreateClassRequestDTO requestBody = new Faker<CreateClassRequestDTO>().UseSeed(Seed)
             .RuleFor(c => c.Name, f => f.Commerce.Department());
 
         var client = CreateAuthenticatedClient(seededUser.User, [RoleType.SuperAdmin]);
@@ -343,7 +343,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
 
         try
         {
-            var classJSON = await response.Content.ReadFromJsonAsync<ClassResponseDTO>();
+            var classJSON = await response.Content.ReadFromJsonAsync<GetClassResponseDTO>();
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             Assert.NotNull(classJSON);
             // Class names are stored in lower case
@@ -374,7 +374,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
                 return (user, @class);
             });
 
-        CreateClassDTO requestBody = new Faker<CreateClassDTO>().UseSeed(Seed)
+        CreateClassRequestDTO requestBody = new Faker<CreateClassRequestDTO>().UseSeed(Seed)
             .RuleFor(c => c.Name, f => f.Commerce.Department());
 
         var client = CreateAuthenticatedClient(seededUser.User, [RoleType.SuperAdmin]);

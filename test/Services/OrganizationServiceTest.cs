@@ -178,9 +178,9 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         var service = new OrganizationService(db);
 
-        CreateClassDTO createClassDto = new() { Name = "5.a" };
+        CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "5.a" };
 
-        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(createClassDto, organization.Id);
+        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, organization.Id);
 
         Assert.NotNull(organizationClass);
         Assert.Equal("5.a", organizationClass.Name);
@@ -194,9 +194,9 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         var service = new OrganizationService(db);
 
-        CreateClassDTO createClassDto = new() { Name = "3.b" };
+        CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "3.b" };
 
-        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(createClassDto, 32);
+        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, 32);
 
         Assert.Null(organizationClass);
         Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);

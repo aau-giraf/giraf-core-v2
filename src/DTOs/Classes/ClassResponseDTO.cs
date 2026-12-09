@@ -6,7 +6,7 @@ namespace giraf_core_v2.DTOs.Classes;
 
 #pragma warning disable ASP0029 // Type is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
 [ValidatableType]
-public class ClassResponseDTO
+public class GetClassResponseDTO
 {
     [Required]
     public required int ClassId { get; set; }

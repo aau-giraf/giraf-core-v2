@@ -47,34 +47,34 @@ public static class OrganizationEndpoints
         };
     }
 
-    private static async Task<Results<Ok<ClassResponseDTO>, NotFound<string>, InternalServerError>> GetClassInOrganizationAsync(int organizationId, int classId, OrganizationService organizationService)
+    private static async Task<Results<Ok<GetClassResponseDTO>, NotFound<string>, InternalServerError>> GetClassInOrganizationAsync(int organizationId, int classId, OrganizationService organizationService)
     {
-        (OrganizationServiceResult, ClassResponseDTO?) response = await organizationService.GetClassInOrganizationAsync(organizationId, classId);
+        (OrganizationServiceResult, GetClassResponseDTO?) response = await organizationService.GetClassInOrganizationAsync(organizationId, classId);
 
         return response switch
         {
             (OrganizationServiceResult.OrganizationNotFound, null) => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
             (OrganizationServiceResult.ClassNotFound, null) => TypedResults.NotFound($"Class with ID {classId} not found."),
-            (OrganizationServiceResult.Success, ClassResponseDTO classResponseDto) => TypedResults.Ok(classResponseDto),
+            (OrganizationServiceResult.Success, GetClassResponseDTO GetClassResponseDTO) => TypedResults.Ok(GetClassResponseDTO),
             _ => TypedResults.InternalServerError(),
         };
     }
 
-    private static async Task<Results<Ok<List<ClassResponseDTO>>, NotFound<string>>> GetAllClassesInOrganizationAsync(int organizationId, OrganizationService organizationService)
+    private static async Task<Results<Ok<List<GetClassResponseDTO>>, NotFound<string>>> GetAllClassesInOrganizationAsync(int organizationId, OrganizationService organizationService)
     {
-        (OrganizationServiceResult result, List<ClassResponseDTO> classResponseDtoList) response = await organizationService.GetAllClassesInOrganizationAsync(organizationId);
+        (OrganizationServiceResult result, List<GetClassResponseDTO> classResponseDtoList) response = await organizationService.GetAllClassesInOrganizationAsync(organizationId);
 
         return response.result == OrganizationServiceResult.OrganizationNotFound ? TypedResults.NotFound($"Organization with ID {organizationId} not found.") : TypedResults.Ok(response.classResponseDtoList);
     }
 
-    private static async Task<Results<Created<ClassResponseDTO>, NotFound<string>, Conflict<string>, InternalServerError>> CreateClassInOrganizationAsync([FromBody] CreateClassDTO createClassDto, int organizationId, OrganizationService organizationService)
+    private static async Task<Results<Created<GetClassResponseDTO>, NotFound<string>, Conflict<string>, InternalServerError>> CreateClassInOrganizationAsync([FromBody] CreateClassRequestDTO createClassRequestDto, int organizationId, OrganizationService organizationService)
     {
-        (OrganizationServiceResult, ClassResponseDTO?) response = await organizationService.CreateClassInOrganizationAsync(createClassDto, organizationId);
+        (OrganizationServiceResult, GetClassResponseDTO?) response = await organizationService.CreateClassInOrganizationAsync(createClassRequestDto, organizationId);
 
         return response switch
         {
             (OrganizationServiceResult.OrganizationNotFound, null) => TypedResults.NotFound($"Organization with ID {organizationId} not found."),
-            (OrganizationServiceResult.Success, ClassResponseDTO classResponseDto) => TypedResults.Created($"/organizations/{organizationId}/classes/{classResponseDto.ClassId}", classResponseDto),
+            (OrganizationServiceResult.Success, GetClassResponseDTO GetClassResponseDTO) => TypedResults.Created($"/organizations/{organizationId}/classes/{GetClassResponseDTO.ClassId}", GetClassResponseDTO),
             _ => TypedResults.InternalServerError(),
         };
     }

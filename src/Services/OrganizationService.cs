@@ -59,11 +59,11 @@ public class OrganizationService(AppDbContext db)
         return (OrganizationServiceResult.Success, organization);
     }
 
-    public async Task<(OrganizationServiceResult, ClassResponseDTO?)> GetClassInOrganizationAsync(int organizationId, int classId)
+    public async Task<(OrganizationServiceResult, GetClassResponseDTO?)> GetClassInOrganizationAsync(int organizationId, int classId)
     {
         var organizationClass = await _db.Classes
             .Where(c => c.OrganizationId == organizationId && c.Id == classId)
-            .Select(c => new ClassResponseDTO
+            .Select(c => new GetClassResponseDTO
             {
                 ClassId = c.Id,
                 Name = c.Name,
@@ -84,7 +84,7 @@ public class OrganizationService(AppDbContext db)
         return (OrganizationServiceResult.ClassNotFound, null);
     }
 
-    public async Task<(OrganizationServiceResult, List<ClassResponseDTO>)> GetAllClassesInOrganizationAsync(int organizationId)
+    public async Task<(OrganizationServiceResult, List<GetClassResponseDTO>)> GetAllClassesInOrganizationAsync(int organizationId)
     {
         // Ensure that the specified organization exists.
         if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
@@ -95,7 +95,7 @@ public class OrganizationService(AppDbContext db)
         // Fetch the classes and return the list.
         return (OrganizationServiceResult.Success, await _db.Classes
             .Where(c => c.OrganizationId == organizationId)
-            .Select(c => new ClassResponseDTO
+            .Select(c => new GetClassResponseDTO
             {
                 ClassId = c.Id,
                 Name = c.Name,
@@ -104,7 +104,7 @@ public class OrganizationService(AppDbContext db)
             .ToListAsync());
     }
 
-    public async Task<(OrganizationServiceResult, ClassResponseDTO?)> CreateClassInOrganizationAsync(CreateClassDTO createClassDto, int organizationId)
+    public async Task<(OrganizationServiceResult, GetClassResponseDTO?)> CreateClassInOrganizationAsync(CreateClassRequestDTO createClassRequestDto, int organizationId)
     {
         // Ensure that the specified organization exists.
         if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
@@ -114,7 +114,7 @@ public class OrganizationService(AppDbContext db)
 
         Class newClass = new()
         {
-            Name = createClassDto.Name.ToLower(),
+            Name = createClassRequestDto.Name.ToLower(),
             OrganizationId = organizationId,
         };
 
@@ -122,7 +122,7 @@ public class OrganizationService(AppDbContext db)
 
         await _db.SaveChangesAsync(); // TODO: try/catch her, da klassens organization kan være slettet siden tjekket i starten, hvilket vil smide en exception.
 
-        return (OrganizationServiceResult.Success, new ClassResponseDTO
+        return (OrganizationServiceResult.Success, new GetClassResponseDTO
         {
             ClassId = newClass.Id,
             Name = newClass.Name,
