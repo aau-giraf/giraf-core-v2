@@ -483,10 +483,8 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
     [InlineData("POST", "/organizations/")]
     [InlineData("POST", "/organizations/1/classes")]
     [InlineData("PATCH", "/organizations/1")]
-    [InlineData("PUT", "/organizations/1/members/1/Employee")]
     [InlineData("DELETE", "/organizations/1")]
     [InlineData("DELETE", "/organizations/1/classes/1")]
-    [InlineData("DELETE", "/organizations/1/members/1/Employee")]
     public async Task OrganizationEndpoints_ReturnUnauthorized_WithoutToken(string method, string url)
     {
         // A client without a JWT
