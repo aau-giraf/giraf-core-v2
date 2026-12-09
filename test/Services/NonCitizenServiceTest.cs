@@ -296,7 +296,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var (result, guardianshipsResponse) = await service.GetGuardianshipsAsync(nonCitizen.Id);
 
-        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.Equal(NonCitizenServiceResult.Success, result);
         Assert.NotNull(guardianshipsResponse);
         Assert.Equal(2, guardianshipsResponse.Guardianships.Count);
         Assert.Contains(originalGuardianships[0], guardianshipsResponse.Guardianships);
@@ -385,7 +385,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         });
 
         //----- ASSERT -----\\
-        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.Equal(NonCitizenServiceResult.Success, result);
         Assert.NotNull(guardianshipResponse);
         Assert.Equal(3, guardianshipResponse.Guardianships.Count);
     }
@@ -493,6 +493,6 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
         Assert.Null(guardianshipResponse);
-        Assert.Equal(OrganizationServiceResult.GuardianshipAlreadyExists, result);
+        Assert.Equal(NonCitizenServiceResult.GuardianshipAlreadyExists, result);
     }
 }
