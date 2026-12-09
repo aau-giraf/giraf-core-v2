@@ -191,10 +191,10 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.Username, f => isUsernameChanged ? f.Person.UserName : null);
 
         var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Primary]);
-        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
 
         try
         {
+            var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var citizenJson = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizenJson);

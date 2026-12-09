@@ -44,11 +44,9 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var seededNonCitizens = await _userSeeder.SeedManyAsync(db, Seed, 2, options);
 
         var nonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[0].User);
-        var ogPassword = seededNonCitizens[0].PlainPassword;
+        var differentNonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[1].User);
 
-        NonCitizen differentNonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[1].User);
-        string differentNonCitizenPassword = seededNonCitizens[1].PlainPassword;
-
+        string newUsername = new Bogus.Faker().Internet.UserName();
         string newEmail = new Bogus.Faker().Internet.Email();
 
         var service = new NonCitizenService(db);
@@ -60,23 +58,18 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
             {
                 FirstName = differentNonCitizen.FirstName,
                 LastName = differentNonCitizen.LastName,
-                Username = differentNonCitizen.Username,
+                Username = newUsername,
                 Email = newEmail,
-                OldPassword = ogPassword,
-                NewPassword = differentNonCitizenPassword,
             });
 
         //----- ASSERT -----\\
+        Assert.Equal(HttpResponseType.Ok, fetchedNonCitizen.Item1);
         Assert.NotNull(fetchedNonCitizen.Item2);
-        Assert.Equal(nonCitizen.Id, fetchedNonCitizen.Item2!.NonCitizenId);
+        Assert.Equal(nonCitizen.Id, fetchedNonCitizen.Item2.NonCitizenId);
         Assert.Equal(differentNonCitizen.FirstName, fetchedNonCitizen.Item2.FirstName);
         Assert.Equal(differentNonCitizen.LastName, fetchedNonCitizen.Item2.LastName);
-        Assert.Equal(differentNonCitizen.Username, fetchedNonCitizen.Item2.Username);
+        Assert.Equal(newUsername, fetchedNonCitizen.Item2.Username);
         Assert.Equal(newEmail, fetchedNonCitizen.Item2.Email);
-        // EFCore makes seededNonCitizens a reference, so no need to fetch again after update.
-        Assert.True(BCrypt.Net.BCrypt.Verify(
-            differentNonCitizenPassword,
-            seededNonCitizens[0].User.Password));
     }
 
 
@@ -397,41 +390,6 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Equal(3, guardianshipResponse.Guardianships.Count);
     }
 
-    // ---------- /nonCitizens on invalid inputs ---------- \\
-    [Fact]
-    public async Task PatchNonCitizen_OldPasswordIsWrong_ReturnsUnauthorized()
-    {
-        //----- ARRANGE -----\\
-        await using var db = CreateDbContext();
-
-        var seededNoncitizen = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-        var nonCitizen = Assert.IsType<NonCitizen>(seededNoncitizen.User);
-        var ogPassword = seededNoncitizen.PlainPassword;
-
-        // New password
-        string newPassword = "fjkewkf21w121";
-
-        // Generate different nonCitizen with another seed
-        NonCitizen nonCitizenFaker = new Faker<NonCitizen>().UseSeed(Seed)
-                                    .RuleFor(nc => nc.Password, f => BCrypt.Net.BCrypt.HashPassword(newPassword, 12));
-
-        var service = new NonCitizenService(db);
-
-        //----- ACT -----\\
-        var fetchedNonCitizen = await service.PatchNonCitizenAsync(
-            nonCitizen.Id,
-            new PatchNonCitizenRequestDTO
-            {
-                OldPassword = ogPassword + "udsw",
-                NewPassword = nonCitizenFaker.Password,
-            });
-
-        //----- ASSERT -----\\
-        Assert.Null(fetchedNonCitizen.Item2);
-        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, nonCitizenFaker.Password));
-        Assert.Equal(HttpResponseType.Unauthorized.ToString(), fetchedNonCitizen.Item1.ToString());
-    }
-
     [Fact]
     public async Task PostNonCitizen_EmailIsNotUnique_ReturnsConflict()
     {
@@ -498,7 +456,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
         Assert.Null(fetchedEmployeeRoles.Item2);
-        Assert.Equal(HttpResponseType.NotFound.ToString(), fetchedEmployeeRoles.Item1.ToString());
+        Assert.Equal(NonCitizenServiceResult.OrganizationNotFound, fetchedEmployeeRoles.Item1);
     }
 
     // ---------- /nonCitizens/guardianships on invalid inputs ---------- \\
