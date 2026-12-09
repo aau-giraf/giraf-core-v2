@@ -15,7 +15,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
 
     //HelperFunction for auth
-    private HttpClient CreateAuthenticatedClient(User user, RoleType[] roles, GuardianType[]? guardianTypes = null)
+    private HttpClient CreateAuthenticatedClient(User user, RoleType[]? roles = null, GuardianType[]? guardianTypes = null)
     {
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization =
@@ -36,7 +36,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
 
             return (users[0], users[1], newClass);
         });
-        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(employee.User, [RoleType.Admin]);
         var response = await client.GetAsync($"/citizens/{citizen1.User.Id}");
 
         try
@@ -67,7 +67,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             return (users[0], users[1], newClass);
         });
 
-        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(employee.User, [RoleType.Admin]);
         var response = await client.GetAsync($"/citizens/{citizen.User.Id + 1}");
 
         try
@@ -100,7 +100,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.Password, f => f.Internet.Password(12, false, "", "Aggga1!"));
 
 
-        var client = CreateAuthenticatedClient(seededUser.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(seededUser.User, [RoleType.Admin]);
         var response = await client.PostAsJsonAsync("/citizens", requestBody);
 
         try
@@ -190,7 +190,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.ClassId, isClassChanged ? newClass.Id : null)
             .RuleFor(u => u.Username, f => isUsernameChanged ? f.Person.UserName : null);
 
-        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Primary]);
         var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
 
         try
@@ -258,7 +258,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.ClassId, citizen.User.Id)
             .RuleFor(u => u.Username, f => f.Person.UserName);
 
-        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Entrusted]);
         var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id + 999999}", updateCitizen);
 
         try
@@ -271,7 +271,36 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         }
     }
 
-    // FAIL
+    [Fact]
+    public async Task UpdateCitizen_CallerHasNoGuardianship_ReturnsForbidden()
+    {
+        var (employee, citizen) = await factory.ArrangeAsync(async db =>
+        {
+            var organization = await _organizationSeeder.SeedAsync(db, Seed);
+            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: @class.Id)]);
+
+            return (users[0], users[1]);
+        });
+
+        UpdateCitizenRequestDTO requestBody = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
+            .RuleFor(u => u.FirstName, f => f.Person.FirstName);
+
+        // Authenticated with a role, but without any guardianship claims.
+        var client = CreateAuthenticatedClient(employee.User, [RoleType.Admin]);
+        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
+
+        try
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+        finally
+        {
+            await factory.ResetDatabaseAsync();
+        }
+    }
+
     [Fact]
     public async Task DeleteCitizen_CitizenExists_ReturnsNoContent()
     {
@@ -286,7 +315,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             return (users[0], users[1]);
         });
 
-        var client = CreateAuthenticatedClient(employee.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(employee.User, [RoleType.Admin]);
 
         try
         {
@@ -312,7 +341,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             return (user, @class);
         });
 
-        var client = CreateAuthenticatedClient(seededUser.User, RoleType.Admin);
+        var client = CreateAuthenticatedClient(seededUser.User, [RoleType.Admin]);
         var response = await client.DeleteAsync($"/citizens/{seededUser.User.Id + 1}");
 
         try

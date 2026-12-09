@@ -21,6 +21,6 @@ public static class RoleAuthorization
             throw new ArgumentException("At least one guardianship must be given.", nameof(guardianTypes));
 
         return builder.RequireAuthorization(policy =>
-            policy.RequireRole(guardianTypes.Select(role => role.ToString())));
+            policy.RequireClaim("guardian", guardianTypes.Select(guardianType => guardianType.ToString())));
     }
 }
