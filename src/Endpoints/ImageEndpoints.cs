@@ -25,9 +25,9 @@ public static class ImageEndpoints
     }
 
     // GET images with a specific Citizen id and returns a list with all images
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenIdAsync(int citizenId, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound>> GetImagesByCitizenIdAsync(int citizenId, ImageService imageService, ClaimsPrincipal currentUser)
     {
-        var images = await imageService.GetImagesByCitizenIdAsync(citizenId);
+        var images = await imageService.GetImagesByCitizenIdAsync(citizenId, currentUser);
         return images is null ? TypedResults.NotFound() : TypedResults.Ok(images);
     }
 

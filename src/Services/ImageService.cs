@@ -47,15 +47,44 @@ public class ImageService(AppDbContext db)
         return accessResult.Result is ProblemHttpResult problem ? problem : TypedResults.Ok(ConvertImageToResponseDTO(image));
     }
 
-    public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int citizenId)
+    public async Task<List<ImageResponseDTO>?> GetImagesByCitizenIdAsync(int citizenId, ClaimsPrincipal currentUser)
     {
         bool citizenExists = await _db.Citizens.AnyAsync(c => c.Id == citizenId);
 
         if (!citizenExists) return null;
 
-        List<Image> images = await _db.Images.AsNoTracking()
+        int userId = JwtConverter.ConvertClaimToUserId(currentUser);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user is null) return null;
+
+        List<Image> images = [];
+
+        if (user is Citizen citizen)
+        {
+            images = await _db.Images.AsNoTracking()
                                              .Where(i => i.CitizenId == citizenId)
                                              .ToListAsync();
+
+        }
+        else if (user is NonCitizen nonCitizen)
+        {
+            List<int> accessibleCitizenIds = await _db.Guardianships.AsNoTracking()
+                                                                    .Where(g => g.GuardianId == nonCitizen.Id)
+                                                                    .Select(g => g.CitizenId)
+                                                                    .ToListAsync();
+            if (accessibleCitizenIds.Count == 0) return null;
+            // include all images where citizen id is not null and it matches.
+            images = await _db.Images
+                .AsNoTracking()
+                .Where(i => i.CitizenId.HasValue && accessibleCitizenIds.Contains(i.CitizenId.Value))
+                .ToListAsync();
+        }
+        else
+        {
+            return null;
+        }
 
         return ConvertImagesToResponseDTOs(images);
     }
