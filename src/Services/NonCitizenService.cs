@@ -284,4 +284,102 @@ public class NonCitizenService(AppDbContext db)
             RoleOrganizationTuples = roleOrganizationTuples
         });
     }
+
+    public async Task<(OrganizationServiceResult, GetGuardianshipsResponseDTO?)> GetGuardianshipsAsync(int nonCitizenId)
+    {
+        // Ensure that the target guardian exists.
+        var nonCitizen = await _db.NonCitizens.FindAsync(nonCitizenId);
+
+        if (nonCitizen is null)
+        {
+            return (OrganizationServiceResult.GuardianNotFound, null);
+        }
+
+        var guardianships = await _db.Guardianships.Where(g => g.GuardianId == nonCitizenId).ToListAsync(); // TODO: Vælger vi mere end nødvendigt her? Kan .Select() afgrænse data?
+
+        List<int> citizens = [];
+
+        // Add the citizens belonging to the specified guardian.
+        foreach (var guardianship in guardianships)
+        {
+            citizens.Add(guardianship.CitizenId);
+        }
+
+        return (OrganizationServiceResult.Success, new GetGuardianshipsResponseDTO
+        {
+            Guardianships = guardianships,
+        });
+    }
+
+    public async Task<bool> DeleteGuardianshipAsync(int nonCitizenId, int citizenId)
+    {
+        if (await _db.Guardianships.AnyAsync(gs =>
+             gs.CitizenId == citizenId &&
+             gs.GuardianId == nonCitizenId
+             ))
+        {
+            var guardianship = await _db.Guardianships
+            .FindAsync(citizenId, nonCitizenId);
+
+            if (
+                guardianship!.GuardianId == nonCitizenId &&
+                guardianship.CitizenId == citizenId &&
+                guardianship is not null
+                )
+            {
+                _db.Guardianships.Remove(guardianship);
+                await _db.SaveChangesAsync();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public async Task<(OrganizationServiceResult, GetGuardianshipsResponseDTO?)> PostGuardianshipAsync(int nonCitizenId, PostGuardianshipRequestDTO guardianshipRequest)
+    {
+        // Ensure guardian and citizen exists.
+        NonCitizen? nonCitizen = await _db.NonCitizens.FindAsync(nonCitizenId);
+
+        if (nonCitizen is null)
+        {
+            return (OrganizationServiceResult.GuardianNotFound, null);
+        }
+
+        Citizen? citizen = await _db.Citizens.FindAsync(guardianshipRequest.CitizenId);
+
+        if (citizen is null)
+        {
+            return (OrganizationServiceResult.CitizenNotFound, null);
+        }
+
+        // Check if guardianship already exists.
+        var guardianshipExists = await _db.Guardianships.AnyAsync(
+            g => g.CitizenId == guardianshipRequest.CitizenId &&
+            g.GuardianId == nonCitizenId);
+
+        if (guardianshipExists is true)
+        {
+            return (OrganizationServiceResult.GuardianshipAlreadyExists, null);
+        }
+
+        var createdGuardianship = new Guardianship()
+        {
+            CitizenId = citizen.Id,
+            Citizen = citizen,
+            GuardianId = nonCitizenId,
+            Guardian = nonCitizen,
+            GuardianType = guardianshipRequest.GuardianType,
+        };
+
+        _db.Guardianships.Add(createdGuardianship);
+        await _db.SaveChangesAsync(); // TODO: try/catch her for at fange konflikt på DB niveau.
+
+        // Find the updated list of guardianships.
+        var guardianships = await _db.Guardianships.Where(g => g.GuardianId == nonCitizenId).ToListAsync();
+
+        return (OrganizationServiceResult.Success, new GetGuardianshipsResponseDTO() // TODO: Skal nok kun returnere det nye guardianship. Ingen grund til at få alt med.
+        {
+            Guardianships = guardianships,
+        });
+    }
 }
