@@ -76,15 +76,15 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
     {
         await using var db = CreateDbContext();
 
-        Class organizationClass = await _classSeeder.SeedAsync(db, Seed);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        var (result, dto) = await service.GetClassInOrganizationAsync(organizationClass.OrganizationId, organizationClass.Id);
+        var (result, dto) = await service.GetClassInOrganizationAsync(schoolClass.OrganizationId, schoolClass.Id);
 
         Assert.NotNull(dto);
         Assert.Equal(OrganizationServiceResult.Success, result);
-        Assert.Equal(organizationClass.Name, dto.Name);
+        Assert.Equal(schoolClass.Name, dto.Name);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
             new(ClassName: "1.b", OrganizationId: organization.Id+1)
         ];
 
-        List<Class> organizationClass = await _classSeeder.SeedManyAsync(db, Seed, 3, options);
+        List<Class> schoolClass = await _classSeeder.SeedManyAsync(db, Seed, 3, options);
 
         var service = new OrganizationService(db);
 
@@ -180,10 +180,10 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "5.a" };
 
-        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, organization.Id);
+        var (result, schoolClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, organization.Id);
 
-        Assert.NotNull(organizationClass);
-        Assert.Equal("5.a", organizationClass.Name);
+        Assert.NotNull(schoolClass);
+        Assert.Equal("5.a", schoolClass.Name);
         Assert.Equal(OrganizationServiceResult.Success, result);
     }
 
@@ -196,9 +196,9 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         CreateClassRequestDTO CreateClassRequestDTO = new() { Name = "3.b" };
 
-        var (result, organizationClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, 32);
+        var (result, schoolClass) = await service.CreateClassInOrganizationAsync(CreateClassRequestDTO, 32);
 
-        Assert.Null(organizationClass);
+        Assert.Null(schoolClass);
         Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
     }
 
@@ -310,14 +310,14 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         ClassOptions options = new(ClassName: "2.c", OrganizationId: organization.Id);
 
-        Class organizationClass = await _classSeeder.SeedAsync(db, Seed, options);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed, options);
 
         var service = new OrganizationService(db);
 
-        var result = await service.DeleteClassInOrganizationAsync(organization.Id, organizationClass.Id);
+        var result = await service.DeleteClassInOrganizationAsync(organization.Id, schoolClass.Id);
 
         Assert.Equal(OrganizationServiceResult.Success, result);
-        Assert.False(await db.Classes.AnyAsync(c => c.OrganizationId == organization.Id && c.Id == organizationClass.Id));
+        Assert.False(await db.Classes.AnyAsync(c => c.OrganizationId == organization.Id && c.Id == schoolClass.Id));
     }
 
     [Fact]
@@ -325,14 +325,14 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
     {
         await using var db = CreateDbContext();
 
-        Class organizationClass = await _classSeeder.SeedAsync(db, Seed);
+        Class schoolClass = await _classSeeder.SeedAsync(db, Seed);
 
         var service = new OrganizationService(db);
 
-        var result = await service.DeleteClassInOrganizationAsync(123, organizationClass.Id);
+        var result = await service.DeleteClassInOrganizationAsync(123, schoolClass.Id);
 
         Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
-        Assert.True(await db.Classes.AnyAsync(c => c.OrganizationId == organizationClass.OrganizationId && c.Id == organizationClass.Id));
+        Assert.True(await db.Classes.AnyAsync(c => c.OrganizationId == schoolClass.OrganizationId && c.Id == schoolClass.Id));
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public class OrganizationService(AppDbContext db)
 
     public async Task<(OrganizationServiceResult, GetClassResponseDTO?)> GetClassInOrganizationAsync(int organizationId, int classId)
     {
-        var organizationClass = await _db.Classes
+        var schoolClass = await _db.Classes
             .Where(c => c.OrganizationId == organizationId && c.Id == classId)
             .Select(c => new GetClassResponseDTO
             {
@@ -71,9 +71,9 @@ public class OrganizationService(AppDbContext db)
             })
             .FirstOrDefaultAsync();
 
-        if (organizationClass is not null)
+        if (schoolClass is not null)
         {
-            return (OrganizationServiceResult.Success, organizationClass);
+            return (OrganizationServiceResult.Success, schoolClass);
         }
 
         if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
@@ -193,14 +193,14 @@ public class OrganizationService(AppDbContext db)
             return OrganizationServiceResult.OrganizationNotFound;
         }
 
-        Class? organizationClass = await _db.Classes.FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == classId);
+        Class? schoolClass = await _db.Classes.FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == classId);
 
-        if (organizationClass is null)
+        if (schoolClass is null)
         {
             return OrganizationServiceResult.ClassNotFound;
         }
 
-        _db.Classes.Remove(organizationClass);
+        _db.Classes.Remove(schoolClass);
         await _db.SaveChangesAsync();
 
         return OrganizationServiceResult.Success;
