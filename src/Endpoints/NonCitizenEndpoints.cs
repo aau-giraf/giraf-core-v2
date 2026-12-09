@@ -76,16 +76,16 @@ public static class NonCitizenEndpoints
         return employeeRoleDeleted ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<GetNonCitizenEmployeeRolesResponseDTO>, NotFound, Conflict, BadRequest>> PostEmployeeRoleAsync(int nonCitizenId, [FromBody] NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole, NonCitizenService nonCitizenService)
+    private static async Task<Results<Ok<GetNonCitizenEmployeeRolesResponseDTO>, NotFound<string>, Conflict<string>, BadRequest>> PostEmployeeRoleAsync(int nonCitizenId, [FromBody] NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole, NonCitizenService nonCitizenService)
     {
-        var employeeRole = await nonCitizenService.PostEmployeeRoleAsync(nonCitizenId, nonCitizenEmployeeRole);
+        (NonCitizenServiceResult, GetNonCitizenEmployeeRolesResponseDTO) response = await nonCitizenService.PostEmployeeRoleAsync(nonCitizenId, nonCitizenEmployeeRole);
 
-        // TODO: Flere Not Found beskeder. Giv dem beskrivelse hvis det er bruger eller org.
-        return employeeRole.Item1 switch
+        return response switch
         {
-            HttpResponseType.NotFound => TypedResults.NotFound(),
-            HttpResponseType.Conflict => TypedResults.Conflict(),
-            HttpResponseType.Ok => TypedResults.Ok(employeeRole.Item2),
+            (NonCitizenServiceResult.CitizenNotFound, null) => TypedResults.NotFound("NonCitizen does not exist"),
+            (NonCitizenServiceResult.OrganizationNotFound, null) => TypedResults.NotFound("Organization does not exist"),
+            (NonCitizenServiceResult.Conflict, null) => TypedResults.Conflict("Employee role already exist"),
+            (NonCitizenServiceResult.Ok, GetNonCitizenEmployeeRolesResponseDTO employeeRolesResponseDto) => TypedResults.Ok(employeeRolesResponseDto),
             _ => TypedResults.BadRequest()
         };
     }
@@ -103,15 +103,14 @@ public static class NonCitizenEndpoints
         return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound, Conflict, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
+    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound<string>, Conflict<string>, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
     {
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
 
-        // TODO: fejlbeskeder i responses
         return guardianships.Item1 switch
         {
-            HttpResponseType.NotFound => TypedResults.NotFound(),
-            HttpResponseType.Conflict => TypedResults.Conflict(),
+            HttpResponseType.NotFound => TypedResults.NotFound(""),
+            HttpResponseType.Conflict => TypedResults.Conflict("Guardianship already exists"),
             HttpResponseType.Ok => TypedResults.Ok(guardianships.Item2),
             _ => TypedResults.BadRequest()
         };

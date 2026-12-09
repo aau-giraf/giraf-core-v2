@@ -2,6 +2,17 @@
 
 namespace giraf_core_v2.Services;
 
+public enum NonCitizenServiceResult
+{
+    Success,
+    OrganizationNotFound,
+    ClassNotFound,
+    CitizenNotFound,
+    NonCitizenNotFound,
+    Conflict,
+    Ok
+}
+
 public class NonCitizenService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
@@ -58,11 +69,11 @@ public class NonCitizenService(AppDbContext db)
         {
             nonCitizen.Email = patchNonCitizen.Email;
         }
-        else if (patchNonCitizen.Email is not null && await _db.NonCitizens.AnyAsync(nc => nc.Email == patchNonCitizen.Email) == true)
+        else if (patchNonCitizen.Email is not null && await _db.NonCitizens.AnyAsync(nc => nc.Email == patchNonCitizen.Email))
         {
             return (HttpResponseType.Conflict, null);
         }
-        if (patchNonCitizen.NewPassword is not null && BCrypt.Net.BCrypt.Verify(patchNonCitizen.OldPassword, nonCitizen.Password) == true)
+        if (patchNonCitizen.NewPassword is not null && BCrypt.Net.BCrypt.Verify(patchNonCitizen.OldPassword, nonCitizen.Password))
         {
             nonCitizen.Password = BCrypt.Net.BCrypt.HashPassword(patchNonCitizen.NewPassword, 12);
         }
@@ -80,7 +91,7 @@ public class NonCitizenService(AppDbContext db)
             NonCitizenId = nonCitizen.Id,
             FirstName = nonCitizen.FirstName,
             LastName = nonCitizen.LastName,
-            Email = nonCitizen!.Email,
+            Email = nonCitizen.Email,
             Username = nonCitizen.Username
         };
 
@@ -201,7 +212,7 @@ public class NonCitizenService(AppDbContext db)
         return true;
     }
 
-    public async Task<(HttpResponseType, GetNonCitizenEmployeeRolesResponseDTO?)> PostEmployeeRoleAsync(int nonCitizenId, NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole)
+    public async Task<(NonCitizenServiceResult, GetNonCitizenEmployeeRolesResponseDTO?)> PostEmployeeRoleAsync(int nonCitizenId, NonCitizenEmployeeRoleRequestDTO nonCitizenEmployeeRole)
     {
         // TODO: Spørg gruppe 16 om org  og bruger checket er nødvendigt. Sker det ikke på DB niveau? 
         // TODO: returner DTO for den nye rolle i stedet for liste over alle brugerens roller
@@ -210,14 +221,14 @@ public class NonCitizenService(AppDbContext db)
 
         if (nonCitizen is null)
         {
-            return (HttpResponseType.NotFound, null);
+            return (NonCitizenServiceResult.CitizenNotFound, null);
         }
 
         // Check organization exists
         var organization = await _db.Organizations.FindAsync(nonCitizenEmployeeRole.OrganizationId);
         if (organization is null)
         {
-            return (HttpResponseType.NotFound, null);
+            return (NonCitizenServiceResult.OrganizationNotFound, null);
         }
 
         var createdEmployeeRole = new EmployeeRole()
@@ -230,16 +241,15 @@ public class NonCitizenService(AppDbContext db)
         };
 
         _db.EmployeeRoles.Add(createdEmployeeRole);
-        
+
         try
         {
             await _db.SaveChangesAsync();
         }
         catch (DbUpdateException)
         {
-            return (HttpResponseType.Conflict, null);
+            return (NonCitizenServiceResult.Conflict, null);
         }
-
 
         // TODO: ingen grund til at hente den igen.
         // Find the updated list of employeeRoles
@@ -257,7 +267,7 @@ public class NonCitizenService(AppDbContext db)
         }
 
         // Return in correct format
-        return (HttpResponseType.Ok, new GetNonCitizenEmployeeRolesResponseDTO()
+        return (NonCitizenServiceResult.Ok, new GetNonCitizenEmployeeRolesResponseDTO()
         {
             NonCitizenId = nonCitizen.Id,
             RoleOrganizationTuples = roleOrganizationTuples
@@ -326,17 +336,17 @@ public class NonCitizenService(AppDbContext db)
             return (HttpResponseType.NotFound, null);
         }
 
-        var citizen = await _db.Citizens.AnyAsync(c => c.Id == guardianshipRequest.CitizenId);
+        bool citizen = await _db.Citizens.AnyAsync(c => c.Id == guardianshipRequest.CitizenId);
 
-        if (citizen == false)
+        if (!citizen)
         {
             return (HttpResponseType.NotFound, null);
         }
-        
+
         bool guardianshipExists = await _db.Guardianships.AnyAsync(gs =>
             gs.CitizenId == guardianshipRequest.CitizenId &&
             gs.GuardianId == nonCitizenId);
-        
+
         if (guardianshipExists)
         {
             return (HttpResponseType.Conflict, null);
@@ -348,7 +358,7 @@ public class NonCitizenService(AppDbContext db)
             GuardianId = nonCitizenId,
             GuardianType = guardianshipRequest.GuardianType,
         };
-        
+
         _db.Guardianships.Add(createdGuardianship);
         try
         {
