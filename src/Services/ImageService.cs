@@ -42,9 +42,32 @@ public class ImageService(AppDbContext db)
         };
     }
 
-    public async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser)
+    public async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesAsync(ClaimsPrincipal currentUser)
     {
         List<Image> images;
+        var userId = 0;
+
+        if (!JwtConverter.IsInRole(currentUser, RoleType.SuperAdmin))
+        {
+            var userIdClaim = currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(userIdClaim, out userId))
+            {
+                return TypedResults.Problem(
+                    detail: "The authenticated user's ID is missing or invalid.",
+                    title: "Invalid user identity",
+                    statusCode: StatusCodes.Status401Unauthorized
+                );
+            }
+
+            if (!await _db.Users.AnyAsync(u => u.Id == userId))
+            {
+                return TypedResults.Problem(
+                    detail: $"No user account was found for the authenticated user ID: {userId}.",
+                    title: "User account not found",
+                    statusCode: StatusCodes.Status404NotFound
+                );
+            }
+        }
 
         if (JwtConverter.IsInRole(currentUser, RoleType.SuperAdmin))
         {
@@ -55,8 +78,6 @@ public class ImageService(AppDbContext db)
         }
         else if (JwtConverter.IsInRole(currentUser, RoleType.Admin))
         {
-            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
-
             images = await _db.EmployeeRoles
                 .AsNoTracking()
                 .Where(er => er.NonCitizenId == userId
@@ -68,9 +89,6 @@ public class ImageService(AppDbContext db)
         }
         else if (JwtConverter.IsInRole(currentUser, RoleType.Employee))
         {
-
-            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
-
             images = await _db.EmployeeRoles
                 .AsNoTracking()
                 .Where(er => er.NonCitizenId == userId
@@ -83,7 +101,6 @@ public class ImageService(AppDbContext db)
         }
         else
         {
-            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
             List<int> citizenIds = [userId];
 
             if (!await _db.Citizens.AnyAsync(c => c.Id == userId))
@@ -101,7 +118,9 @@ public class ImageService(AppDbContext db)
                         && c.Class.Organization != null)
                 // all images with with a Class or citizen specified also points to the organization that the citizen/class is in
                 .SelectMany(c => c.Class!.Organization!.Images
-                    .Where(i => (i.CitizenId.HasValue && citizenIds.Contains(i.CitizenId.Value)) || i.ClassId == c.ClassId))
+                    .Where(i => (i.CitizenId.HasValue && citizenIds.Contains(i.CitizenId.Value))
+                        || i.ClassId == c.ClassId
+                        || (i.CitizenId == null && i.ClassId == null)))
                 .Distinct()
                 .ToListAsync();
         }

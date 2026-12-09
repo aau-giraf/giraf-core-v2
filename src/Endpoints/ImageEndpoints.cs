@@ -20,7 +20,7 @@ public static class ImageEndpoints
         group.MapDelete("/{imageId}", DeleteImageAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin); // TODO: Correct so Citizens/Guardians can delete Citizen owned images.
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
     {
         return await imageService.GetImagesAsync(currentUser);
     }
