@@ -35,6 +35,72 @@ public class ImageService(AppDbContext db)
         };
     }
 
+    public async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser)
+    {
+        List<Image> images;
+
+        if (JwtConverter.IsInRole(currentUser, RoleType.SuperAdmin))
+        {
+            images = await _db.Images
+                .AsNoTracking()
+                .Where(i => i.CitizenId == null) // Admins only have access to iamges that are not created by a citizen
+                .ToListAsync();
+        }
+        else if (JwtConverter.IsInRole(currentUser, RoleType.Admin))
+        {
+            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
+
+            images = await _db.EmployeeRoles
+                .AsNoTracking()
+                .Where(er => er.NonCitizenId == userId
+                    && er.Role == RoleType.Admin
+                    && er.Organization != null)
+                .SelectMany(er => er.Organization!.Images) // gets images in the organization where Admin is admin
+                .Where(i => i.CitizenId == null) // Admins only have access to iamges that are not created by a citizen
+                .ToListAsync();
+        }
+        else if (JwtConverter.IsInRole(currentUser, RoleType.Employee))
+        {
+
+            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
+
+            images = await _db.EmployeeRoles
+                .AsNoTracking()
+                .Where(er => er.NonCitizenId == userId
+                    && er.Role == RoleType.Employee
+                    && er.Organization != null)
+                .SelectMany(er => er.Organization!.Images
+                    .Where(i => er.ClassRoles.Any(cr => cr.ClassId == i.ClassId)
+                            || (i.ClassId == null && i.CitizenId == null))) // If both are not set it means that is a picture relevant for all of Giraf
+                .ToListAsync();
+        }
+        else
+        {
+            var userId = JwtConverter.ConvertClaimToUserId(currentUser);
+            List<int> citizenIds = [userId];
+
+            if (!await _db.Citizens.AnyAsync(c => c.Id == userId))
+            {
+                citizenIds = await _db.Guardianships // A guardian possibly have multiple citizens
+                                .Where(g => g.GuardianId == userId)
+                                .Select(g => g.CitizenId)
+                                .ToListAsync();
+            }
+
+            images = await _db.Citizens
+                .AsNoTracking()
+                .Where(c => citizenIds.Contains(c.Id)
+                        && c.Class != null
+                        && c.Class.Organization != null)
+                // all images with with a Class or citizen specified also points to the organization that the citizen/class is in
+                .SelectMany(c => c.Class!.Organization!.Images
+                    .Where(i => i.CitizenId == userId || i.ClassId == c.ClassId))
+                .ToListAsync();
+        }
+
+        return TypedResults.Ok(ConvertImagesToResponseDTOs(images));
+    }
+
     public async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser)
     {
         var image = await _db.Images.FirstOrDefaultAsync(i => i.TicketId == ticketId);
