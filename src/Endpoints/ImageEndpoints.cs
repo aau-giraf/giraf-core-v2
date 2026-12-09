@@ -1,5 +1,3 @@
-using System.Security.Claims;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +10,7 @@ public static class ImageEndpoints
     {
         var group = application.MapGroup("/images");
 
-        group.MapGet("/{ticketId}", GetImageByTicketId);
+        group.MapGet("/{ticketId}", GetImageByTicketId).RequireAuthorization();
         group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenId);
         group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationId);
         group.MapGet("/Class/{classId}", GetImagesByClassId);
