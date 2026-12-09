@@ -5,6 +5,9 @@ namespace giraf_core_v2.Tests.Services;
 public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 {
     private readonly UserSeeder _userSeeder = new();
+    private readonly OrganizationSeeder _organizationSeeder = new();
+    private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
+    private readonly ClassSeeder _classSeeder = new();
 
     // TODO: add sanitization tests, once sanitization has been made.
     [Fact]
@@ -136,16 +139,25 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUser = await _userSeeder.SeedAsync(db, Seed);
-        var user = seededUser.User;
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+
+        // The admin is a non-citizen with the Admin role, the target is a citizen in a class of the same organization.
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2,
+            [
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.Citizen, ClassId: schoolClass.Id)
+            ]);
+        var admin = seededUsers[0].User;
+        var citizen = seededUsers[1].User;
+
+        await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin));
 
         var service = new UserService(db);
 
-        Assert.True(await service.DeleteCurrentUserAsync(user.Id));
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, citizen.Id));
 
-        var deletedUser = await db.Users
-            .SingleOrDefaultAsync(u => u.Id == user.Id);
-
+        var deletedUser = await db.Users.SingleOrDefaultAsync(u => u.Id == citizen.Id);
         Assert.Null(deletedUser);
     }
 
@@ -154,39 +166,52 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
 
-        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
-        var user1 = seededUsers[0].User;
-        var user2 = seededUsers[1].User;
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 3,
+            [
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.NonCitizen),
+                new(Type: UserType.NonCitizen)
+            ]);
+        var admin = seededUsers[0].User;
+        var user1 = seededUsers[1].User;
+        var user2 = seededUsers[2].User;
 
-        Assert.NotNull(user1);
-        Assert.NotNull(user2);
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+
+        await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3,
+          [
+              new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin),
+              new(OrganizationId: organization.Id, NonCitizenId: user1.Id, EmployeeRole: RoleType.Employee),
+              new(OrganizationId: organization.Id, NonCitizenId: user2.Id, EmployeeRole: RoleType.Employee),
+          ]);
 
         var service = new UserService(db);
 
-        Assert.True(await service.DeleteCurrentUserAsync(user1.Id));
+        // An admin can not delete itself, so the admin deletes another user in the organization.
+        Assert.Equal(UserServiceResult.Succes, await service.DeleteCurrentUserAsync(admin.Id, user1.Id));
 
-        var deletedUser = await db.Users
-            .SingleOrDefaultAsync(u => u.Id == user1.Id);
-
-        Assert.Null(deletedUser);
-
-        // Make sure the other user was not accidentally deleted
-        var remainingUser = await db.Users
-            .SingleOrDefaultAsync(u => u.Id == user2.Id);
-
-        Assert.NotNull(remainingUser);
+        Assert.Null(await db.Users.SingleOrDefaultAsync(u => u.Id == user1.Id));
+        Assert.NotNull(await db.Users.SingleOrDefaultAsync(u => u.Id == user2.Id));
+        Assert.NotNull(await db.Users.SingleOrDefaultAsync(u => u.Id == admin.Id));
     }
 
     [Fact]
-    public async Task DeleteCurrentUser_UserDoesNotExist_ReturnsFalse()
+    public async Task DeleteCurrentUser_UserDoesNotExist_ReturnsForbidden()
     {
         await using var db = CreateDbContext();
 
-        int id = 1;
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var admin = seededUser.User;
+
+        await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: admin.Id, EmployeeRole: RoleType.Admin));
+
+        int nonExistingId = admin.Id + 100;
 
         var service = new UserService(db);
 
-        Assert.False(await service.DeleteCurrentUserAsync(id));
+        // A non-existing user belongs to no organization, so the admin check fails before the lookup
+        Assert.Equal(UserServiceResult.Forbidden, await service.DeleteCurrentUserAsync(admin.Id, nonExistingId));
     }
 
     [Fact]
@@ -218,7 +243,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Equal(fetchedUser!.Id, user.Id);
         Assert.Equal(fetchedUser!.FirstName, user.FirstName);
         Assert.Equal(fetchedUser!.LastName, user.LastName);
-        Assert.Equal(fetchedUser!.Username, user.Username);
+        Assert.Equal(fetchedUser!.UserName, user.Username);
 
     }
 
@@ -270,9 +295,9 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.Equal(0, result);
 
-        user = await service.GetCurrentUserAsync(user.Id);
-
-        Assert.NotEqual(user!.Password, newPassword);
+        var afterCallUser = await db.Users.SingleAsync(u => u.Id == user.Id);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, afterCallUser.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
     }
 
     [Fact]
@@ -285,6 +310,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.NotNull(user);
 
+        string password = seededUser.PlainPassword;
         string newPassword = "HestePeter2*2=4";
         var service = new UserService(db);
 
@@ -292,15 +318,16 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             user.Id,
             new UpdatePasswordRequestDTO
             {
-                OldPassword = "CorrectPasswordByHestePeter",
+                OldPassword = password + "incorrect-password",
                 NewPassword = newPassword
             });
 
         Assert.Equal(1, result);
 
-        user = await service.GetCurrentUserAsync(user.Id);
 
-        Assert.NotEqual(user!.Password, newPassword);
+        var afterCallUser = await db.Users.SingleAsync(u => u.Id == user.Id);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, afterCallUser.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));
     }
 
     [Fact]
@@ -458,4 +485,5 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             validationResult.IsValid,
             validationResult.Exception?.ToString());
     }
+
 }

@@ -1,7 +1,7 @@
 // Record of optional parameters. Non-positive numbers result in random postive integer.
 namespace giraf_core_v2.Tests.Seeders;
 
-internal record EmployeeRoleOptions(int OrganizationId = -9999, int NonCitizenId = -9999);
+internal record EmployeeRoleOptions(int OrganizationId = -9999, int NonCitizenId = -9999, RoleType? EmployeeRole = null);
 
 internal class EmployeeRoleSeeder : Seeder<EmployeeRole, EmployeeRoleOptions>
 {
@@ -35,6 +35,6 @@ internal class EmployeeRoleSeeder : Seeder<EmployeeRole, EmployeeRoleOptions>
             .UseSeed(seed)
             .RuleFor(employeeRole => employeeRole.NonCitizenId, f => options is not null && options.NonCitizenId > 0 ? options.NonCitizenId : f.Random.Int(1, Int32.MaxValue))
             .RuleFor(employeeRole => employeeRole.OrganizationId, f => options is not null && options.OrganizationId > 0 ? options.OrganizationId : f.Random.Int(1, Int32.MaxValue))
-            .RuleFor(employeeRole => employeeRole.Role, f => f.PickRandom<RoleType>());
+            .RuleFor(employeeRole => employeeRole.Role, f => options?.EmployeeRole ?? f.PickRandom<RoleType>());
     }
 }
