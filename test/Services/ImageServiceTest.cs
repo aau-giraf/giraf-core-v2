@@ -111,9 +111,9 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
 
         var assignedClass = await _classSeeder.SeedAsync(db, Seed, new ClassOptions(OrganizationId: organization.Id));
-        var otherClass = await _classSeeder.SeedAsync(db, Seed + 1,new ClassOptions(OrganizationId: organization.Id));
+        var otherClass = await _classSeeder.SeedAsync(db, Seed + 1, new ClassOptions(OrganizationId: organization.Id));
 
-        var seededEmployee = await _userSeeder.SeedAsync( db, Seed, new UserOptions(Type: UserType.NonCitizen));
+        var seededEmployee = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.NonCitizen));
         var employee = (NonCitizen)seededEmployee.User;
 
         var employeeRole = await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: employee.Id, EmployeeRole: RoleType.Employee));
@@ -141,7 +141,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
             Assert.NotNull(response);
             // Alphabetical order
-            Assert.Equal(["Assigned class", "Global"],response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+            Assert.Equal(["Assigned class", "Global"], response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
         }
         finally
         {
@@ -390,17 +390,18 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             new(ClassId: null, CitizenId: citizen.User.Id, Path: imagePath)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, options);
-
+        ClaimsPrincipal claim = CreatePrincipal(citizen.User.Id);
         try
         {
             var service = new ImageService(db);
-            var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
+            var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id, claim);
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-            Assert.NotNull(result);
-            Assert.Equal(3, result!.Count);
+            Assert.NotNull(response);
+            Assert.Equal(3, response.Count);
             Assert.Equal(
                 images.Select(x => x.Id).OrderBy(id => id),
-                result.Select(i => i.ImageId).OrderBy(id => id)
+                response.Select(i => i.ImageId).OrderBy(id => id)
             );
         }
         finally
@@ -415,9 +416,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         await using var db = CreateDbContext();
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(42);
+        var result = await service.GetImagesByCitizenIdAsync(42, CreatePrincipal(42));
 
-        Assert.Null(result);
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
     [Fact]
@@ -447,13 +449,17 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         try
         {
             var service = new ImageService(db);
-            var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
+            var result = await service.GetImagesByCitizenIdAsync(
+                citizen1.User.Id,
+                CreatePrincipal(citizen1.User.Id)
+            );
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-            Assert.NotNull(result);
-            Assert.Equal(3, result!.Count);
+            Assert.NotNull(response);
+            Assert.Equal(3, response.Count);
             Assert.Equal(
                 seededImages.Select(x => x.Id).OrderBy(id => id),
-                result.Select(i => i.ImageId).OrderBy(id => id)
+                response.Select(i => i.ImageId).OrderBy(id => id)
             );
         }
         finally
@@ -469,10 +475,14 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen = await _userSeeder.SeedAsync(db, seed: Seed);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
+        var result = await service.GetImagesByCitizenIdAsync(
+            citizen.User.Id,
+            CreatePrincipal(citizen.User.Id)
+        );
+        var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-        Assert.NotNull(result);
-        Assert.Empty(result);
+        Assert.NotNull(response);
+        Assert.Empty(response);
     }
 
     [Fact]
@@ -480,12 +490,21 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
         var class_ = await _classSeeder.SeedAsync(db, seed: Seed);
+        var citizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(ClassId: class_.Id)
+        );
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(class_.Id);
+        var result = await service.GetImagesByClassIdAsync(
+            class_.Id,
+            CreatePrincipal(citizen.User.Id)
+        );
+        var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-        Assert.NotNull(result);
-        Assert.Empty(result);
+        Assert.NotNull(response);
+        Assert.Empty(response);
     }
 
     [Fact]
@@ -493,6 +512,11 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
         var class_ = await _classSeeder.SeedAsync(db, Seed);
+        var citizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(ClassId: class_.Id)
+        );
         var imagePath = Path.GetTempFileName();
         List<ImageOptions> opt = [
             new(ClassId: class_.Id, CitizenId: null, Path: imagePath),
@@ -504,13 +528,17 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         try
         {
             var service = new ImageService(db);
-            var result = await service.GetImagesByClassIdAsync(class_.Id);
+            var result = await service.GetImagesByClassIdAsync(
+                class_.Id,
+                CreatePrincipal(citizen.User.Id)
+            );
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-            Assert.NotNull(result);
-            Assert.Equal(3, result!.Count);
+            Assert.NotNull(response);
+            Assert.Equal(3, response.Count);
             Assert.Equal(
                 images.Select(x => x.Id).OrderBy(id => id),
-                result.Select(i => i.ImageId).OrderBy(id => id)
+                response.Select(i => i.ImageId).OrderBy(id => id)
             );
         }
         finally
@@ -525,9 +553,10 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         await using var db = CreateDbContext();
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(42);
+        var result = await service.GetImagesByClassIdAsync(42, CreatePrincipal(42));
 
-        Assert.Null(result);
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
     [Fact]
@@ -537,6 +566,11 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var classes = await _classSeeder.SeedManyAsync(db, Seed, 2);
         var class1 = classes[0];
         var class2 = classes[1];
+        var citizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(ClassId: class1.Id)
+        );
         var imagePath = Path.GetTempFileName();
 
         List<ImageOptions> opt1 = [
@@ -557,13 +591,17 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         try
         {
             var service = new ImageService(db);
-            var result = await service.GetImagesByClassIdAsync(class1.Id);
+            var result = await service.GetImagesByClassIdAsync(
+                class1.Id,
+                CreatePrincipal(citizen.User.Id)
+            );
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
 
-            Assert.NotNull(result);
-            Assert.Equal(3, result!.Count);
+            Assert.NotNull(response);
+            Assert.Equal(3, response.Count);
             Assert.Equal(
                 seededImages.Select(x => x.Id).OrderBy(id => id),
-                result.Select(i => i.ImageId).OrderBy(id => id)
+                response.Select(i => i.ImageId).OrderBy(id => id)
             );
         }
         finally
