@@ -66,7 +66,9 @@ public class ImageService(AppDbContext db)
 
         if (!classExists) return null;
 
-        var user = await _db.Users.FirstOrDefault(u => u.Id == JwtConverter.ConvertClaimToUserId(currentUser));
+        int userId = JwtConverter.ConvertClaimToUserId(currentUser);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
 
         if (user is null) return null;
 
@@ -74,7 +76,25 @@ public class ImageService(AppDbContext db)
 
         if (user is Citizen citizen)
         {
-            images = await _db.Images.AsNoTracking().Where(i => i.ClassId == citizen.ClassId).ToListAsync();
+            if (citizen.ClassId != classId) return null;
+
+            images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
+        }
+        else if (user is NonCitizen nonCitizen)
+        {
+            var nonCitizenDetails = await LoadNonCitizenAccessDetailsAsync(nonCitizen);
+            if (nonCitizenDetails is null) return null;
+
+            bool hasAccess = nonCitizenDetails.Guardianships.Any(g => g.Citizen?.ClassId == classId)
+                            || nonCitizenDetails.EmployeeRoles.SelectMany(r => r.ClassRoles).Any(cr => cr.ClassId == classId);
+
+            if (!hasAccess) return null;
+
+            images = await _db.Images.AsNoTracking().Where(i => i.ClassId == classId).ToListAsync();
+        }
+        else
+        {
+            return null;
         }
 
 
@@ -257,18 +277,7 @@ public class ImageService(AppDbContext db)
         }
         else if (user is NonCitizen nonCitizen)
         {
-            // Load each collection separately to avoid multiplying the query results.
-            var nonCitizenDetails = await _db.NonCitizens
-                .AsNoTracking()
-                .AsSplitQuery()
-                .Where(n => n.Id == nonCitizen.Id)
-                .Include(n => n.Guardianships)
-                    .ThenInclude(g => g.Citizen)
-                    .ThenInclude(c => c!.Class)
-                .Include(n => n.EmployeeRoles)
-                    .ThenInclude(r => r.ClassRoles)
-                    .ThenInclude(cr => cr.Class)
-                .FirstOrDefaultAsync();
+            var nonCitizenDetails = await LoadNonCitizenAccessDetailsAsync(nonCitizen);
 
             if (nonCitizenDetails is not null)
             {
@@ -323,5 +332,22 @@ public class ImageService(AppDbContext db)
             detail: $"User ID: {userId} does not have access to this image!",
             statusCode: StatusCodes.Status403Forbidden
         );
+    }
+
+    // Get a NonCitizens access based on guardianships and employee roles.
+    private async Task<NonCitizen?> LoadNonCitizenAccessDetailsAsync(NonCitizen nonCitizen)
+    {
+        // Load each collection separately to avoid multiplying the query results.
+        return await _db.NonCitizens
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(n => n.Id == nonCitizen.Id)
+            .Include(n => n.Guardianships)
+                .ThenInclude(g => g.Citizen)
+                .ThenInclude(c => c!.Class)
+            .Include(n => n.EmployeeRoles)
+                .ThenInclude(r => r.ClassRoles)
+                .ThenInclude(cr => cr.Class)
+            .FirstOrDefaultAsync();
     }
 }

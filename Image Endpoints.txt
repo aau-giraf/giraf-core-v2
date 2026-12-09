@@ -1,7 +1,3 @@
 GetImages -> Find alle billeder den person har adgang til.
 
 GetImagesByCitizenId -> GetImagesConnectedToCitizenId
-
-GetImagesByClassId -> GetImagesConnectedToClassId
-
-GetImagesByOrganizationId -> GetImagesConnectedToOrganizationId
