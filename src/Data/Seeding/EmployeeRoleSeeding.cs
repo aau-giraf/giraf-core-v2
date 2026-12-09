@@ -7,6 +7,8 @@ public class EmployeeRoleSeeding : ISeeding
     {
         if (context.Set<EmployeeRole>().Any()) return;
 
+        // TODO: Correct this so you can see who is in the guardianship, ex: "Mikkel" instead of nonCitizens[0].
+        // see other seeders for inspiration.
         NonCitizen[] nonCitizens = context.Set<NonCitizen>().ToArray();
         Organization[] organizations = context.Set<Organization>().ToArray();
 
