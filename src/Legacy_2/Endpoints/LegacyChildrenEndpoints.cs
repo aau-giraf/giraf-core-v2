@@ -1,4 +1,5 @@
 using giraf_core_v2.Legacy_2.DTOs.LegacyUserDTO;
+
 using Microsoft.AspNetCore.Http.HttpResults;
 namespace giraf_core_v2.Legacy_2;
 
