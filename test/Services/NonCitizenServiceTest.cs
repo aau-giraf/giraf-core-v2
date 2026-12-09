@@ -508,7 +508,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         //----- ASSERT -----\\
         Assert.Null(fetchedEmployeeRoles.Item2);
-        Assert.Equal(HttpResponseType.NotFound.ToString(), fetchedEmployeeRoles.Item1.ToString());
+        Assert.Equal(NonCitizenServiceResult.OrganizationNotFound, fetchedEmployeeRoles.Item1);
     }
 
     // ---------- /nonCitizens/guardianships on invalid inputs ---------- \\
