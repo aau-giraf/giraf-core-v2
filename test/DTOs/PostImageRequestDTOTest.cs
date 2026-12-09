@@ -15,7 +15,8 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
         var imageRequest = new PostImageRequestDTO
         {
             TitleEn = "aName",
-            File = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "file", "timmyTurner.png"),
+            FileData = [1, 2, 3],
+            FileName = "timmyTurner.png",
             CitizenId = hasCitizenId ? 1 : null,
             ClassId = hasClassId ? 1 : null,
             OrganizationId = hasOrganizationId ? 1 : null,
@@ -35,7 +36,8 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
         var imageRequest = new PostImageRequestDTO
         {
             TitleEn = "aName",
-            File = new FormFile(new MemoryStream([1, 2, 3]), 0, 3, "file", "timmyTurner.png"),
+            FileData = [1, 2, 3],
+            FileName = "timmyTurner.png",
             CitizenId = hasCitizenId ? 1 : null,
             ClassId = hasClassId ? 1 : null,
             OrganizationId = hasOrganizationId ? 1 : null,
@@ -72,7 +74,7 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
         {
             Assert.Equal(2, results.Count);
             Assert.Contains(results, r => r.MemberNames.Contains(nameof(PostImageRequestDTO)));
-            Assert.Contains(results, r => r.MemberNames.Contains(nameof(PostImageRequestDTO.File)));
+            Assert.Contains(results, r => r.MemberNames.Contains(nameof(PostImageRequestDTO.FileName)));
         });
     }
 }

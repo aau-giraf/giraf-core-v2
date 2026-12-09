@@ -1,4 +1,5 @@
 global using System.Data;
+global using System.Security.Claims;
 
 global using Bogus;
 
