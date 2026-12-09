@@ -18,7 +18,7 @@ public static class LegacyClassEndpoints
 
     private static async Task<Results<Created<int>, BadRequest>> CreateClassInOrganization(OrganizationService organizationservice, string ClassroomName)
     {
-        var requestCreateClass = new RequestCreateClassDTO { Name = ClassroomName };
+        var requestCreateClass = new CreateClassRequestDTO { Name = ClassroomName };
         var createdClass = await organizationservice.CreateClassInOrganizationAsync(requestCreateClass, 1); //org ID is 1, because it will always be Egebakken
         return createdClass == null ? TypedResults.BadRequest() : TypedResults.Created("", 1); // empty uri on success
     }

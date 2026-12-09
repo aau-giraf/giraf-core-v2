@@ -1,7 +1,5 @@
 using giraf_core_v2.Legacy_2.DTOs.LegacyUserDTO;
-
 using Microsoft.AspNetCore.Http.HttpResults;
-
 namespace giraf_core_v2.Legacy_2;
 
 
@@ -17,7 +15,7 @@ public static class LegacyChildrenEndpoints
 
     private static async Task<Results<NoContent, NotFound>> RemoveParentFromChild(NonCitizenService nonCitizenService, int childId, int userId)
     {
-        bool success = await nonCitizenService.DeleteGuardianshipAsync(userId, new RequestGuardianshipDTO { CitizenId = childId });
+        bool success = await nonCitizenService.DeleteGuardianshipAsync(userId, new GuardianshipRequestDTO { CitizenId = childId });
         return success ? TypedResults.NoContent() : TypedResults.NotFound();
     }
 
@@ -25,7 +23,7 @@ public static class LegacyChildrenEndpoints
     private static async Task<Results<BadRequest, NotFound, NoContent, UnauthorizedHttpResult>> AddParentToChild(NonCitizenService nonCitizenService, int citizenId, int nonCitizenId)
     {
         var nonCitizen = await nonCitizenService.GetNonCitizenByIdAsync(nonCitizenId);
-        var roles = await nonCitizenService.GetUserRolesAsync(nonCitizenId);
+        var roles = await nonCitizenService.GetEmployeeRolesAsync(nonCitizenId);
         if (roles == null || nonCitizen == null)
         {
             return TypedResults.NotFound();
@@ -45,12 +43,12 @@ public static class LegacyChildrenEndpoints
             }
 
         }
-        var child = new RequestGuardianshipDTO { CitizenId = citizenId };
+        var child = new PostGuardianshipRequestDTO { CitizenId = citizenId, GuardianType = GuardianType.Primary };
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, child);
         return guardianships.Item1 switch
         {
-            HttpReponseType.NotFound => TypedResults.NotFound(),
-            HttpReponseType.Ok => TypedResults.NoContent(),
+            HttpResponseType.NotFound => TypedResults.NotFound(),
+            HttpResponseType.Ok => TypedResults.NoContent(),
             _ => TypedResults.BadRequest()
         };
     }

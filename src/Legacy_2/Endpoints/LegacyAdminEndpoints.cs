@@ -23,7 +23,7 @@ public static class LegacyAdminEndpoints
     private static async Task<Results<Ok<LegacyUserDTO>, NotFound>> GetNonCitizen(NonCitizenService nonCitizenService, int nonCitizenId)
     {
         var nonCitizen = await nonCitizenService.GetNonCitizenByIdAsync(nonCitizenId);
-        var roles = await nonCitizenService.GetUserRolesAsync(nonCitizenId);
+        var roles = await nonCitizenService.GetEmployeeRolesAsync(nonCitizenId);
         if (roles == null || nonCitizen == null)
         {
             return TypedResults.NotFound();
@@ -39,7 +39,7 @@ public static class LegacyAdminEndpoints
             }
 
         }
-        var foodUser = new LegacyUserDTO { Id = nonCitizen.Id, FirstName = nonCitizen.FirstName, LastName = nonCitizen.LastName, Email = nonCitizen.Email, Role = combinedRole, RoleApproved = true };
+        var foodUser = new LegacyUserDTO { Id = nonCitizen.NonCitizenId, FirstName = nonCitizen.FirstName, LastName = nonCitizen.LastName, Email = nonCitizen.Email, Role = combinedRole, RoleApproved = true };
         return foodUser == null ? TypedResults.NotFound() : TypedResults.Ok(foodUser);
     }
 
@@ -50,24 +50,24 @@ public static class LegacyAdminEndpoints
         {
             return TypedResults.BadRequest();
         }
-        var coreBody = new RequestPatchNonCitizenDTO { FirstName = inputUser.FirstName, LastName = inputUser.LastName, Email = inputUser.Email };
+        var coreBody = new PatchNonCitizenRequestDTO { FirstName = inputUser.FirstName, LastName = inputUser.LastName, Email = inputUser.Email };
         var coreUser = await nonCitizenService.PatchNonCitizenAsync(userId, coreBody);
 
 
         return coreUser.Item1 switch
         {
-            HttpReponseType.NotFound => TypedResults.NotFound(),
-            HttpReponseType.Ok => TypedResults.NoContent(),
+            HttpResponseType.NotFound => TypedResults.NotFound(),
+            HttpResponseType.Ok => TypedResults.NoContent(),
             _ => TypedResults.BadRequest()
         };
     }
 
     private static async Task<Results<NoContent, NotFound>> UpdateChild(CitizenService citizenService, LegacyChildrenDTO childrenDTO)
     {
-        GetCitizenDTO? citizen = await citizenService.GetCitizenAsync(childrenDTO.ChildId);
+        GetCitizenResponseDTO? citizen = await citizenService.GetCitizenAsync(childrenDTO.ChildId);
         if (citizen == null) return TypedResults.NotFound();
 
-        UpdateCitizenDTO updateCitizenDTO = new()
+        UpdateCitizenRequestDTO updateCitizenDTO = new()
         {
             Username = citizen.Username, // FP doesn't update username: here it gets set to same value to ensure compatability with Core service method
             FirstName = childrenDTO.FirstName,
