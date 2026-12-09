@@ -71,10 +71,10 @@ public class ImageService(AppDbContext db)
 
         if (JwtConverter.IsInRole(currentUser, RoleType.SuperAdmin))
         {
-            images = await _db.Images
-                .AsNoTracking()
-                .Where(i => i.CitizenId == null) // Admins only have access to iamges that are not created by a citizen
-                .ToListAsync();
+            return TypedResults.Problem(
+                detail: "Super Admins cannot access images!",
+                statusCode: StatusCodes.Status403Forbidden
+            );
         }
         else if (JwtConverter.IsInRole(currentUser, RoleType.Admin))
         {

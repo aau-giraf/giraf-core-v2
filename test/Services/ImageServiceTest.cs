@@ -21,38 +21,16 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationAndClassImages()
+    public async Task GetImagesAsync_SuperAdmin_ReturnsForbiddenProblem()
     {
         await using var db = CreateDbContext();
-        var imagePath = Path.GetTempFileName();
 
-        try
-        {
-            await File.WriteAllBytesAsync(imagePath, [1, 2, 3]);
-            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
-            [
-                new(ClassId: null, OrganizationId: 1, CitizenId: null, Path: imagePath),
-                new(ClassId: null, OrganizationId: 1, CitizenId: 42, Path: imagePath),
-                new(ClassId: 1, OrganizationId: 1, CitizenId: null, Path: imagePath)
-            ]);
-            images[0].TitleEn = "Organization image";
-            images[2].TitleEn = "Class image";
-            await db.SaveChangesAsync();
+        var currentUser = CreatePrincipal(null, RoleType.SuperAdmin);
+        var result = await new ImageService(db).GetImagesAsync(currentUser);
 
-            var currentUser = CreatePrincipal(null, RoleType.SuperAdmin);
-            var result = await new ImageService(db).GetImagesAsync(currentUser);
-
-            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
-            Assert.NotNull(response);
-            Assert.Equal(2, response.Count);
-            // Alphabetical order
-            Assert.Equal(["Class image", "Organization image"], response.Select(image => image.TitleEn).Order().ToHashSet());
-            Assert.All(response, image => Assert.Equal(Convert.ToBase64String([1, 2, 3]), image.Base64File));
-        }
-        finally
-        {
-            File.Delete(imagePath);
-        }
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+        Assert.Equal("Super Admins cannot access images!", problem.ProblemDetails.Detail);
     }
 
     [Fact]
