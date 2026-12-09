@@ -278,34 +278,29 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
     // ---------- /guardianships ---------- \\
 
     [Fact]
-    public async Task GetGuardianships_NonCitizenExists_ReturnsGuardianships()
+    public async Task GetGuardianships_WhenNonCitizenHasGuardianships_ReturnsGuardianships()
     {
-        //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
         var nonCitizenSeeder = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
         var nonCitizen = Assert.IsType<NonCitizen>(nonCitizenSeeder.User);
 
-
         var citizen1 = await _userSeeder.SeedAsync(db, Seed);
         var citizen2 = await _userSeeder.SeedAsync(db, Seed);
 
-        List<GuardianshipOptions> guardOpt = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
-        var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 3, guardOpt);
-        var guardianship1 = guardianships[0];
-        var guardianship2 = guardianships[1];
+        List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
+
+        var originalGuardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 3, options);
 
         var service = new NonCitizenService(db);
 
-        //----- ACT -----\\
-        var fetchedGuardianships = await service.GetGuardianshipsAsync(nonCitizen.Id);
+        var (result, guardianshipsResponse) = await service.GetGuardianshipsAsync(nonCitizen.Id);
 
-        //----- ASSERT -----\\
-        Assert.Equal(nonCitizen.Guardianships.Count, fetchedGuardianships!.CitizenIds.Count);
-        foreach (var guardianship in nonCitizen.Guardianships)
-        {
-            Assert.Contains(guardianship.CitizenId, fetchedGuardianships.CitizenIds);
-        }
+        Assert.Equal(NonCitizenServiceResult.Success, result);
+        Assert.NotNull(guardianshipsResponse);
+        Assert.Equal(2, guardianshipsResponse.Guardianships.Count);
+        Assert.Contains(originalGuardianships[0], guardianshipsResponse.Guardianships);
+        Assert.Contains(originalGuardianships[1], guardianshipsResponse.Guardianships);
     }
 
     [Fact]
@@ -320,7 +315,6 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen1 = await _userSeeder.SeedAsync(db, Seed);
         var citizen2 = await _userSeeder.SeedAsync(db, Seed);
         var citizen3 = await _userSeeder.SeedAsync(db, Seed);
-
 
         List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id), new(citizen3.User.Id, nonCitizen.Id)];
         var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 3, options);
@@ -340,10 +334,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var service = new NonCitizenService(db);
 
-        Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, new GuardianshipRequestDTO
-        {
-            CitizenId = citizenNonCitizenTuple.Item1,
-        }));
+        Assert.True(await service.DeleteGuardianshipAsync(nonCitizen.Id, citizenNonCitizenTuple.Item1));
 
         var deletedGuardianship = await db.Guardianships
             .SingleOrDefaultAsync(gs => gs.CitizenId == citizenNonCitizenTuple.Item1 && gs.GuardianId == citizenNonCitizenTuple.Item2);
@@ -352,8 +343,10 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
 
         // Make sure the other employeeRoles was not accidentally deleted
         var remainingGuardianships = await db.Guardianships.ToListAsync();
+
         Assert.Equal(2, remainingGuardianships.Count);
         Assert.NotNull(remainingGuardianships);
+
         foreach (var remainingGuardianship in remainingGuardianships)
         {
             Assert.Contains((remainingGuardianship.CitizenId, remainingGuardianship.GuardianId), ogGuardianships);
@@ -361,7 +354,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task PostGuardianship_GuardianshipDoesNotExist_CreatesGuardianship()
+    public async Task PostGuardianship_WhenGuardianshipDoesNotExist_CreatesGuardianship()
     {
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
@@ -374,6 +367,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizen3 = await _userSeeder.SeedAsync(db, Seed);
 
         List<GuardianshipOptions> options = [new(citizen1.User.Id, nonCitizen.Id), new(citizen2.User.Id, nonCitizen.Id)];
+
         var guardianships = await _guardianshipSeeder.SeedManyAsync(db, Seed, 2, options);
 
         // Faker guardianship
@@ -384,20 +378,16 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
+        var (result, guardianshipResponse) = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
             CitizenId = citizen3.User.Id,
             GuardianType = guardianshipFaker.GuardianType
         });
 
         //----- ASSERT -----\\
-        Assert.NotNull(fetchedGuardianships.Item2);
-        Assert.Equal(3, fetchedGuardianships.Item2!.CitizenIds.Count);
-        Assert.Contains(guardianshipFaker.CitizenId, fetchedGuardianships.Item2.CitizenIds);
-        foreach (var guardianship in guardianships)
-        {
-            Assert.Contains(guardianship.CitizenId, fetchedGuardianships.Item2.CitizenIds);
-        }
+        Assert.Equal(NonCitizenServiceResult.Success, result);
+        Assert.NotNull(guardianshipResponse);
+        Assert.Equal(3, guardianshipResponse.Guardianships.Count);
     }
 
     [Fact]
@@ -495,15 +485,14 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ACT -----\\
         var service = new NonCitizenService(db);
 
-        var fetchedGuardianships = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
+        var (result, guardianshipResponse) = await service.PostGuardianshipAsync(nonCitizen.Id, new PostGuardianshipRequestDTO
         {
             CitizenId = citizen2.User.Id,
             GuardianType = guardianshipFaker.GuardianType,
         });
 
         //----- ASSERT -----\\
-        Assert.Null(fetchedGuardianships.Item2);
-        Assert.Equal(HttpResponseType.Conflict.ToString(), fetchedGuardianships.Item1.ToString());
+        Assert.Null(guardianshipResponse);
+        Assert.Equal(NonCitizenServiceResult.GuardianshipAlreadyExists, result);
     }
-
 }

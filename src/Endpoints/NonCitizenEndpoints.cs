@@ -13,15 +13,11 @@ public static class NonCitizenEndpoints
         group.MapPatch("/{nonCitizenId}", PatchNonCitizenAsync);
         group.MapDelete("/{nonCitizenId}", DeleteNonCitizenAsync);
         group.MapPost("/", PostNonCitizenAsync);
-
         group.MapGet("/{nonCitizenId}/employeeRoles", GetEmployeeRolesAsync);
-        // No patch - All fields of EmployeeRole model are without setters. (Use PostEmployeeRole instead)
         group.MapDelete("/{nonCitizenId}/employeeRoles", DeleteEmployeeRoleAsync);
         group.MapPost("/{nonCitizenId}/employeeRoles", PostEmployeeRoleAsync);
-
         group.MapGet("/{nonCitizenId}/guardianships", GetGuardianshipsAsync);
-        // No patch - All fields of Guardianship model are without setters. (Use PostGuardianship instead)
-        group.MapDelete("/{nonCitizenId}/guardianships", DeleteGuardianshipAsync);
+        group.MapDelete("/{nonCitizenId}/guardianships/{citizenId}", DeleteGuardianshipAsync);
         group.MapPost("/{nonCitizenId}/guardianships", PostGuardianshipAsync);
 
     }
@@ -92,31 +88,37 @@ public static class NonCitizenEndpoints
         };
     }
 
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound>> GetGuardianshipsAsync(int nonCitizenId, NonCitizenService nonCitizenService)
+    // TODO: Confirm whether or not this functionality is required by the other apps and services.
+    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound<string>, InternalServerError>> GetGuardianshipsAsync(int nonCitizenId, NonCitizenService nonCitizenService)
     {
-        // TODO: bedre respons DTO. Har unødig data og forbindelser
-        var guardianships = await nonCitizenService.GetGuardianshipsAsync(nonCitizenId);
-        return guardianships == null ? TypedResults.NotFound() : TypedResults.Ok(guardianships);
-    }
+        (NonCitizenServiceResult, GetGuardianshipsResponseDTO?) response = await nonCitizenService.GetGuardianshipsAsync(nonCitizenId);
 
-    private static async Task<Results<NoContent, NotFound>> DeleteGuardianshipAsync(int nonCitizenId, [FromBody] GuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
-    {
-        var guardianship = await nonCitizenService.DeleteGuardianshipAsync(nonCitizenId, guardianshipRequest);
-        return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
-    }
-
-    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound<string>, Conflict<string>, BadRequest>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
-    {
-        var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
-
-        return guardianships.Item1 switch
+        return response switch
         {
-            HttpResponseType.NotFound => TypedResults.NotFound(""),
-            HttpResponseType.Conflict => TypedResults.Conflict("Guardianship already exists"),
-            HttpResponseType.Ok => TypedResults.Ok(guardianships.Item2),
-            _ => TypedResults.BadRequest()
+            (NonCitizenServiceResult.GuardianNotFound, null) => TypedResults.NotFound($"Guardian with ID {nonCitizenId} not found."),
+            (NonCitizenServiceResult.Success, GetGuardianshipsResponseDTO guardianships) => TypedResults.Ok(guardianships),
+            _ => TypedResults.InternalServerError(),
         };
     }
 
+    private static async Task<Results<NoContent, NotFound>> DeleteGuardianshipAsync(int nonCitizenId, int citizenId, NonCitizenService nonCitizenService)
+    {
+        var guardianship = await nonCitizenService.DeleteGuardianshipAsync(nonCitizenId, citizenId);
 
+        return guardianship ? TypedResults.NoContent() : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<GetGuardianshipsResponseDTO>, NotFound<string>, Conflict<string>, InternalServerError>> PostGuardianshipAsync(int nonCitizenId, [FromBody] PostGuardianshipRequestDTO guardianshipRequest, NonCitizenService nonCitizenService)
+    {
+        (NonCitizenServiceResult, GetGuardianshipsResponseDTO?) response = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, guardianshipRequest);
+
+        return response switch
+        {
+            (NonCitizenServiceResult.GuardianNotFound, null) => TypedResults.NotFound($"Guardian with ID {nonCitizenId} not found."),
+            (NonCitizenServiceResult.CitizenNotFound, null) => TypedResults.NotFound($"Citizen with ID {guardianshipRequest.CitizenId} not found."),
+            (NonCitizenServiceResult.GuardianshipAlreadyExists, null) => TypedResults.Conflict($"A guardianship between guardian with ID {nonCitizenId} and citizen with ID {guardianshipRequest.CitizenId} already exists."),
+            (NonCitizenServiceResult.Success, GetGuardianshipsResponseDTO guardianship) => TypedResults.Ok(guardianship),
+            _ => TypedResults.InternalServerError()
+        };
+    }
 }
