@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using System.Text;
 
 using giraf_core_v2.Utils;
