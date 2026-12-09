@@ -94,7 +94,7 @@ public class ImageService(AppDbContext db)
                         && c.Class.Organization != null)
                 // all images with with a Class or citizen specified also points to the organization that the citizen/class is in
                 .SelectMany(c => c.Class!.Organization!.Images
-                    .Where(i => i.CitizenId == userId || i.ClassId == c.ClassId))
+                    .Where(i => (i.CitizenId.HasValue && citizenIds.Contains(i.CitizenId.Value)) || i.ClassId == c.ClassId))
                 .ToListAsync();
         }
 

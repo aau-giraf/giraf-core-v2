@@ -9,6 +9,260 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     private readonly ClassSeeder _classSeeder = new();
 
     [Fact]
+    public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationImages()
+    {
+        await using var db = CreateDbContext();
+        var imagePath = Path.GetTempFileName();
+
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, [1, 2, 3]);
+            db.Images.AddRange(
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = 1,
+                    TitleDa = "Org image",
+                    TitleEn = "Organization image"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = 1,
+                    CitizenId = 42
+                });
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(null, RoleType.SuperAdmin);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            var image = Assert.Single(response);
+            Assert.Equal("Org image", image.TitleDa);
+            Assert.Equal("Organization image", image.TitleEn);
+            Assert.Equal(Convert.ToBase64String([1, 2, 3]), image.Base64File);
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Admin_ReturnsOrganizationImagesWithoutCitizenScope()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var seededAdmin = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen));
+        var admin = (NonCitizen)seededAdmin.User;
+
+        db.EmployeeRoles.Add(new EmployeeRole
+        {
+            NonCitizenId = admin.Id,
+            OrganizationId = organization.Id,
+            Role = RoleType.Admin
+        });
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, [4, 5, 6]);
+            db.Images.AddRange(
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    TitleEn = "Included"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    CitizenId = 42,
+                    TitleEn = "Citizen scoped"
+                });
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(admin.Id, RoleType.Admin);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            var image = Assert.Single(response);
+            Assert.Equal("Included", image.TitleEn);
+            Assert.Equal(Convert.ToBase64String([4, 5, 6]), image.Base64File);
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Employee_ReturnsAssignedClassAndGlobalImages()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var assignedClass = await _classSeeder.SeedAsync(
+            db,
+            Seed,
+            new ClassOptions(OrganizationId: organization.Id));
+        var otherClass = await _classSeeder.SeedAsync(
+            db,
+            Seed + 1,
+            new ClassOptions(OrganizationId: organization.Id));
+        var seededEmployee = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen));
+        var employee = (NonCitizen)seededEmployee.User;
+
+        var employeeRole = new EmployeeRole
+        {
+            NonCitizenId = employee.Id,
+            OrganizationId = organization.Id,
+            Role = RoleType.Employee
+        };
+        db.EmployeeRoles.Add(employeeRole);
+        await db.SaveChangesAsync();
+        db.Set<ClassEmployeeRole>().Add(new ClassEmployeeRole
+        {
+            ClassId = assignedClass.Id,
+            EmployeeRoleId = employeeRole.Id
+        });
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            db.Images.AddRange(
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    ClassId = assignedClass.Id,
+                    TitleEn = "Assigned class"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    TitleEn = "Global"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    ClassId = otherClass.Id,
+                    TitleEn = "Other class"
+                });
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(employee.Id, RoleType.Employee);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            Assert.Equal(
+                ["Assigned class", "Global"],
+                response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Guardian_ReturnsCitizenAndClassImages()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(
+            db,
+            Seed,
+            new ClassOptions(OrganizationId: organization.Id));
+        var citizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+        var guardian = await _userSeeder.SeedAsync(
+            db,
+            Seed + 1,
+            new UserOptions(Type: UserType.NonCitizen));
+        db.Guardianships.Add(new Guardianship
+        {
+            CitizenId = citizen.User.Id,
+            GuardianId = guardian.User.Id,
+            GuardianType = GuardianType.Primary
+        });
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            db.Images.AddRange(
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    CitizenId = citizen.User.Id,
+                    TitleEn = "Citizen"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    ClassId = schoolClass.Id,
+                    TitleEn = "Class"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    CitizenId = citizen.User.Id + 100,
+                    TitleEn = "Other citizen"
+                });
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(guardian.User.Id);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            Assert.Equal(
+                ["Citizen", "Class"],
+                response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    private static ClaimsPrincipal CreatePrincipal(int? userId, params RoleType[] roles)
+    {
+        var claims = new List<Claim>();
+        if (userId.HasValue)
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()));
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role.ToString())));
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
+
+    [Fact]
     public async Task GetImageByTicketId_ImageExists_ReturnsImage()
     {
         await using var db = CreateDbContext();
