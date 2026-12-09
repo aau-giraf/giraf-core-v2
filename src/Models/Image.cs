@@ -21,13 +21,20 @@ public class Image
 
     //Optional foreign key to the Citizen the image belongs to
     public int? CitizenId { get; set; }
+
+    //Block citizen deletion while image metadata rows remain. Not cascaded, as it should be ensured that each file at Path is deleted before metadata.
+    [DeleteBehavior(DeleteBehavior.ClientNoAction)]
     public Citizen? Citizen { get; set; }
 
     public int? ClassId { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.SetNull)]
     public Class? Class { get; set; }
 
     //Foreign key to the Organization the image is scoped to. If connected to a citizen it should be found by though the citizen and never be NULL
     public required int OrganizationId { get; set; }
+
+    [DeleteBehavior(DeleteBehavior.NoAction)]
     public Organization? Organization { get; set; }
 
     public string? TicketId { get; set; }
