@@ -1,7 +1,7 @@
 // Record of optional parameters. Non-positive numbers result in random postive integer.
 namespace giraf_core_v2.Tests.Seeders;
 
-internal record EmployeeRoleOptions(int OrganizationId = -9999, int NonCitizenId = -9999, RoleType? EmployeeRole  = null);
+internal record EmployeeRoleOptions(int OrganizationId = -9999, int NonCitizenId = -9999, RoleType? EmployeeRole = null);
 
 internal class EmployeeRoleSeeder : Seeder<EmployeeRole, EmployeeRoleOptions>
 {

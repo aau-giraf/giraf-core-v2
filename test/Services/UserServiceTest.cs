@@ -324,7 +324,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.Equal(1, result);
 
-        
+
         var afterCallUser = await db.Users.SingleAsync(u => u.Id == user.Id);
         Assert.True(BCrypt.Net.BCrypt.Verify(password, afterCallUser.Password));
         Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, afterCallUser.Password));

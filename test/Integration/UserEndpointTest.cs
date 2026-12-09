@@ -22,7 +22,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-            await _employeeRoleSeeder.SeedAsync(db, Seed, new (organization.Id, user.User.Id, RoleType.Employee));
+            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
             return (user, organization);
         });
         var client = factory.CreateClient();
