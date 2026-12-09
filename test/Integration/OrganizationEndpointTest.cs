@@ -50,6 +50,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
         {
             // Turn response into JSON for reading the response
             var organizationsJSON = await response.Content.ReadFromJsonAsync<List<OrganizationResponseDTO>>();
+            Assert.NotNull(organizationsJSON);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equivalent(
                 seededOrganizations.Select(o => o.Id),
