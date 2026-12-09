@@ -4,6 +4,7 @@
 //      CreateFaker(...): ID == 0 || null -> random id, else it will be the supplied int.
 //      CreateFakerRequest(...): IDs == 0 -> random id, IDs == null -> null, IDs != 0 -> supplied int.
 // FileExtension == null -> random not in BlockedFileExtensions, else FileExtension -> supplied extension
+// Path == null -> random path, else Path -> supplied path.
 namespace giraf_core_v2.Tests.Seeders;
 
 internal record ImageOptions(
@@ -11,7 +12,8 @@ internal record ImageOptions(
     int? OrganizationId = 0,
     int? CitizenId = 0,
     string? FileExtension = null,
-    OriginApp OriginApp = OriginApp.VTA);
+    OriginApp OriginApp = OriginApp.VTA,
+    string? Path = null);
 
 internal class ImageSeeder : Seeder<Image, ImageOptions>
 {
@@ -47,7 +49,7 @@ internal class ImageSeeder : Seeder<Image, ImageOptions>
             .RuleFor(i => i.CitizenId, f => options.CitizenId != 0 ? options.CitizenId : f.Random.Int(1, Int32.MaxValue))
             .RuleFor(i => i.OrganizationId, f => options.OrganizationId != null && options.OrganizationId != 0 ? options.OrganizationId : f.Random.Int(1, Int32.MaxValue))
             .RuleFor(i => i.ClassId, f => options.ClassId != 0 ? options.ClassId : f.Random.Int(1, Int32.MaxValue))
-            .RuleFor(i => i.Path, f => f.System.FileName())
+            .RuleFor(i => i.Path, f => options.Path ?? f.System.FileName())
             .RuleFor(i => i.CreatedAt, f => f.Date.Past(5))
             .RuleFor(i => i.TicketId, f => f.Lorem.Word())
             .RuleFor(i => i.CreatedAt, f => f.Date.Past(5));
