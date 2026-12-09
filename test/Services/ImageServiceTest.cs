@@ -466,16 +466,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
                 new(ClassId: null, CitizenId: citizen.User.Id)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, options);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
+        try
+        {
+            foreach (var image in images)
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -511,16 +523,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
+        try
+        {
+            foreach (var image in seededImages.Concat(irrelevantImages))
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -560,16 +584,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
                 new(ClassId: class_.Id, CitizenId: null)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByClassIdAsync(class_.Id);
+        try
+        {
+            foreach (var image in images)
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByClassIdAsync(class_.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -605,16 +641,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByClassIdAsync(class1.Id);
+        try
+        {
+            foreach (var image in seededImages.Concat(irrelevantImages))
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByClassIdAsync(class1.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -624,7 +672,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, seed: Seed);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(organization.Id);
+        var result = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
         Assert.NotNull(result);
         Assert.Empty(result);
@@ -641,16 +689,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
                 new(ClassId: null, CitizenId: null, OrganizationId: organization.Id)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByClassIdAsync(organization.Id);
+        try
+        {
+            foreach (var image in images)
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByOrganizationIdAsync(organization.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -659,7 +719,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         await using var db = CreateDbContext();
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(42);
+        var result = await service.GetImagesByOrganizationIdAsync(42);
 
         Assert.Null(result);
     }
@@ -686,16 +746,28 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
+        var imagePath = Path.GetTempFileName();
 
-        var result = await service.GetImagesByClassIdAsync(organization1.Id);
+        try
+        {
+            foreach (var image in seededImages.Concat(irrelevantImages))
+                image.Path = imagePath;
+            await db.SaveChangesAsync();
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            var service = new ImageService(db);
+            var result = await service.GetImagesByOrganizationIdAsync(organization1.Id);
+
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
 
