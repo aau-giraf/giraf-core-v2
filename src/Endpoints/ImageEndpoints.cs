@@ -20,7 +20,7 @@ public static class ImageEndpoints
         group.MapDelete("/{imageId}", DeleteImageAsync).RequireAuthorization();
     }
 
-    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
     {
         return await imageService.GetImagesAsync(currentUser);
     }

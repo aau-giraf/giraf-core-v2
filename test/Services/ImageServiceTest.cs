@@ -20,7 +20,6 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
     }
 
-
     [Fact]
     public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationAndClassImages()
     {
@@ -150,7 +149,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     }
 
     [Fact]
-    public async Task GetImagesAsync_Guardian_ReturnsCitizenClassAndOrganizationImages()
+    public async Task GetImagesAsync_Guardian_ReturnsCitizensClassAndOrganizationImages()
     {
         await using var db = CreateDbContext();
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
@@ -198,13 +197,93 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
             Assert.NotNull(response);
             Assert.Equal(
-                ["Citizen1", "Citizen2", "Class"],
+                ["Citizen1", "Citizen2", "Class", "Organization"],
                 response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
         }
         finally
         {
             File.Delete(imagePath);
         }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Citizen_ReturnsCitizenClassAndOrganizationImages()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new ClassOptions(OrganizationId: organization.Id));
+        var citizen = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 4,
+            [
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen.User.Id, Path: imagePath),
+                new(ClassId: schoolClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen.User.Id + 100, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath)
+            ]);
+            images[0].TitleEn = "Citizen1";
+            images[1].TitleEn = "Class";
+            images[2].TitleEn = "Other citizen";
+            images[3].TitleEn = "Organization";
+
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(citizen.User.Id);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            Assert.Equal(
+                ["Citizen1", "Class", "Organization"],
+                response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_MissingUserId_ReturnsUnauthorizedProblem()
+    {
+        await using var db = CreateDbContext();
+
+        var result = await new ImageService(db).GetImagesAsync(CreatePrincipal(null));
+
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, problem.StatusCode);
+        Assert.Equal("The authenticated user's ID is missing or invalid.", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_InvalidUserId_ReturnsUnauthorizedProblem()
+    {
+        await using var db = CreateDbContext();
+        var currentUser = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "not-an-integer")],
+            "test"));
+
+        var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, problem.StatusCode);
+        Assert.Equal("The authenticated user's ID is missing or invalid.", problem.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_UserDoesNotExist_ReturnsNotFoundProblem()
+    {
+        await using var db = CreateDbContext();
+        var currentUser = CreatePrincipal(Seed);
+
+        var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+        var problem = Assert.IsType<ProblemHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal($"No user account was found for the authenticated user ID: {Seed}.", problem.ProblemDetails.Detail);
     }
 
     [Fact]
