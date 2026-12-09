@@ -20,10 +20,4 @@ public class PatchNonCitizenRequestDTO
     [Length(3, 255)]
     public string? Username { get; set; }
 
-    [Length(3, 255)]
-    public string? NewPassword { get; set; }
-
-    [Length(3, 255)]
-    public string? OldPassword { get; set; }
-
 }

@@ -32,17 +32,18 @@ public static class NonCitizenEndpoints
         return nonCitizen == null ? TypedResults.NotFound() : TypedResults.Ok(nonCitizen);
     }
 
-    private static async Task<Results<NotFound, UnauthorizedHttpResult, BadRequest, Conflict, Ok<GetNonCitizenResponseDTO>>> PatchNonCitizenAsync(int nonCitizenId, [FromBody] PatchNonCitizenRequestDTO patchNonCitizen, NonCitizenService nonCitizenService)
+    private static async Task<Results<Ok<GetNonCitizenResponseDTO>, NotFound, Conflict>> PatchNonCitizenAsync(
+        int nonCitizenId,
+        [FromBody] PatchNonCitizenRequestDTO patchNonCitizen,
+        NonCitizenService nonCitizenService)
     {
-        // TODO: Fjern password fra DTO'en. Logikken skal ikke ske her, men i User Endpoints/Service.
-        var nonCitizen = await nonCitizenService.PatchNonCitizenAsync(nonCitizenId, patchNonCitizen);
-        return nonCitizen.Item1 switch
+        var (result, nonCitizen) = await nonCitizenService.PatchNonCitizenAsync(nonCitizenId, patchNonCitizen);
+
+        return result switch
         {
             HttpResponseType.NotFound => TypedResults.NotFound(),
             HttpResponseType.Conflict => TypedResults.Conflict(),
-            HttpResponseType.Unauthorized => TypedResults.Unauthorized(),
-            HttpResponseType.Ok => TypedResults.Ok(nonCitizen.Item2),
-            _ => TypedResults.BadRequest()
+            _ => TypedResults.Ok(nonCitizen!)
         };
     }
 

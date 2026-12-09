@@ -43,59 +43,31 @@ public class NonCitizenService(AppDbContext db)
 
     public async Task<(HttpResponseType, GetNonCitizenResponseDTO?)> PatchNonCitizenAsync(int nonCitizenId, PatchNonCitizenRequestDTO patchNonCitizen)
     {
-        // TODO: Fjern email og password checks her. Lav oneliners. Fjern username check.
-
-        //----- Changes to NonCitizen relation -----\\
         var nonCitizen = await _db.NonCitizens.FindAsync(nonCitizenId);
+        if (nonCitizen is null) return (HttpResponseType.NotFound, null);
 
-        if (nonCitizen is null)
+        nonCitizen.FirstName = patchNonCitizen.FirstName ?? nonCitizen.FirstName;
+        nonCitizen.LastName = patchNonCitizen.LastName ?? nonCitizen.LastName;
+        nonCitizen.Username = patchNonCitizen.Username ?? nonCitizen.Username;
+        nonCitizen.Email = patchNonCitizen.Email ?? nonCitizen.Email;
 
-            return (HttpResponseType.NotFound, null);
-
-
-        if (patchNonCitizen.FirstName is not null)
-
-            nonCitizen.FirstName = patchNonCitizen.FirstName;
-
-        if (patchNonCitizen.LastName is not null)
-
-            nonCitizen.LastName = patchNonCitizen.LastName;
-
-        if (patchNonCitizen.Username is not null)
-
-            nonCitizen.Username = patchNonCitizen.Username;
-
-        if (patchNonCitizen.Email is not null && await _db.NonCitizens.AnyAsync(nc => nc.Email == patchNonCitizen.Email) == false)
+        try
         {
-            nonCitizen.Email = patchNonCitizen.Email;
+            await _db.SaveChangesAsync();
         }
-        else if (patchNonCitizen.Email is not null && await _db.NonCitizens.AnyAsync(nc => nc.Email == patchNonCitizen.Email))
+        catch (DbUpdateException) // unique index on Email/Username was violated
         {
             return (HttpResponseType.Conflict, null);
         }
-        if (patchNonCitizen.NewPassword is not null && BCrypt.Net.BCrypt.Verify(patchNonCitizen.OldPassword, nonCitizen.Password))
-        {
-            nonCitizen.Password = BCrypt.Net.BCrypt.HashPassword(patchNonCitizen.NewPassword, 12);
-        }
-        else if (patchNonCitizen.NewPassword is not null && BCrypt.Net.BCrypt.Verify(patchNonCitizen.OldPassword, nonCitizen.Password) == false)
-        {
-            return (HttpResponseType.Unauthorized, null);
-        }
 
-
-        // Save changes made to nonCitizen relation
-        await _db.SaveChangesAsync();
-
-        GetNonCitizenResponseDTO responseNonCitizen = new()
+        return (HttpResponseType.Ok, new GetNonCitizenResponseDTO
         {
             NonCitizenId = nonCitizen.Id,
             FirstName = nonCitizen.FirstName,
             LastName = nonCitizen.LastName,
             Email = nonCitizen.Email,
             Username = nonCitizen.Username
-        };
-
-        return (HttpResponseType.Ok, responseNonCitizen);
+        });
     }
 
     public async Task<bool> DeleteNonCitizenAsync(int nonCitizenId)

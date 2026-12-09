@@ -160,10 +160,9 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
 
         var client = factory.CreateClient();
 
-        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.Id}", requestBody);
-
         try
         {
+            var response = await client.PatchAsJsonAsync($"/citizens/{citizen.Id}", requestBody);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var citizenJson = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizenJson);
