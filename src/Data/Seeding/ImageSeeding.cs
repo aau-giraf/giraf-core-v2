@@ -11,6 +11,7 @@ public class ImageSeeding : ISeeding
         Citizen citizen = context.Set<Citizen>().First(user => user.Username == "mikkel123");
         Class citizenClass = context.Set<Class>().First(class_ => class_.Name == "3.Y");
         Class schoolClass = context.Set<Class>().First(class_ => class_.Name == "4.B");
+        Class birkehoejenClass = context.Set<Class>().First(class_ => class_.Name == "1.A");
         Organization organization = context.Set<Organization>().First(org => org.Name == "Birkehøjen");
 
         Image[] images = [
@@ -40,7 +41,8 @@ public class ImageSeeding : ISeeding
                 TitleEn = "Bicycle",
                 Path = "images/bicycle.png",
                 OriginApp = OriginApp.VTA,
-                OrganizationId = organization.Id,
+                OrganizationId = birkehoejenClass.OrganizationId,
+                ClassId = birkehoejenClass.Id,
                 TicketId = "cykel"
             }
         ];

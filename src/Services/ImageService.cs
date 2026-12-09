@@ -296,15 +296,17 @@ public class ImageService(AppDbContext db)
             // Citizen specific image
             if (image.CitizenId is not null && image.CitizenId == ci.CitizenId)
             {
+                Console.WriteLine($"Case 1 -- CID:{ci.CitizenId}, IMG_CID:{image.CitizenId}");
                 return TypedResults.Ok();
             }
             // Image is assigned to citizen's class
-            else if (image.ClassId is not null && image.ClassId != ci.ClassId)
+            else if (image.ClassId is not null && image.ClassId == ci.ClassId)
             {
+                Console.WriteLine($"Case 1 -- CCLID:{ci.CitizenId}, IMG_CCLID:{image.CitizenId}");
                 return TypedResults.Ok();
             }
             // Image is assigned to citizen's organization
-            else if (image.OrganizationId != ci.OrganizationId)
+            else if (image.OrganizationId == ci.OrganizationId)
             {
                 return TypedResults.Ok();
             }
