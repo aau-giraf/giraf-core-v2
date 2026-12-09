@@ -18,6 +18,7 @@ public static class ImageEndpoints
         group.MapPost("/", PostImageAsync).RequireAuthorization();
         group.MapPost("/Generated", PostGeneratedImageAsync).RequireAuthorization();
         group.MapDelete("/{imageId}", DeleteImageAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin); // TODO: Correct so Citizens/Guardians can delete Citizen owned images.
+        // TODO: image endpoint getting list og ticket ids.
     }
 
     private static async Task<Results<Ok<List<ImageResponseDTO>>, ProblemHttpResult>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
