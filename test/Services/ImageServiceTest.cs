@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 namespace giraf_core_v2.Tests.Services;
 
 public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
@@ -6,6 +7,107 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     private readonly UserSeeder _userSeeder = new();
     private readonly OrganizationSeeder _organizationSeeder = new();
     private readonly ClassSeeder _classSeeder = new();
+
+    [Fact]
+    public async Task GetImageByTicketId_NonCitizenHasGuardianshipAndClassRole_ReturnsRelatedImages()
+    {
+        await using var db = CreateDbContext();
+
+        // Set up the organization and class the non-citizen will be assigned to.
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+        var seededNonCitizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen)
+        );
+        var nonCitizen = (NonCitizen)seededNonCitizen.User;
+
+        // Link the non-citizen to the class through EmployeeRole and ClassEmployeeRole.
+        var employeeRole = new EmployeeRole
+        {
+            NonCitizenId = nonCitizen.Id,
+            OrganizationId = organization.Id,
+            Role = RoleType.Employee
+        };
+        db.EmployeeRoles.Add(employeeRole);
+        await db.SaveChangesAsync();
+
+        db.Set<ClassEmployeeRole>().Add(new ClassEmployeeRole
+        {
+            ClassId = schoolClass.Id,
+            EmployeeRoleId = employeeRole.Id
+        });
+
+        // Also give the non-citizen guardianship over a citizen in the class.
+        var guardianCitizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(ClassId: schoolClass.Id)
+        );
+        db.Guardianships.Add(new Guardianship
+        {
+            CitizenId = guardianCitizen.User.Id,
+            GuardianId = nonCitizen.Id,
+            GuardianType = GuardianType.Primary
+        });
+
+        // Use one temporary file for images with citizen, class, and organization scopes.
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            db.Images.AddRange(
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    CitizenId = guardianCitizen.User.Id,
+                    OrganizationId = organization.Id,
+                    TicketId = "guardian-citizen-image"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    ClassId = schoolClass.Id,
+                    OrganizationId = organization.Id,
+                    TicketId = "assigned-class-image"
+                },
+                new Image
+                {
+                    Path = imagePath,
+                    OriginApp = OriginApp.VTA,
+                    OrganizationId = organization.Id,
+                    TicketId = "assigned-organization-image"
+                }
+            );
+            await db.SaveChangesAsync();
+
+            // The request user's ID comes from the same claim used by image access checks.
+            var currentUser = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, nonCitizen.Id.ToString())],
+                "test"
+            ));
+            var service = new ImageService(db);
+
+            // The user should be allowed through either the guardianship or class assignment.
+            foreach (var ticketId in new[]
+                     {
+                         "guardian-citizen-image",
+                         "assigned-class-image",
+                         "assigned-organization-image"
+                     })
+            {
+                var result = await service.GetImageByTicketIdAsync(ticketId, currentUser);
+                Assert.IsType<Ok<ImageResponseDTO>>(result.Result);
+            }
+        }
+        finally
+        {
+            // Remove the temporary file even if an assertion fails.
+            File.Delete(imagePath);
+        }
+    }
 
     [Fact]
     public async Task GetImagesByCitizenIdAsync_returnsTheListOfImages()
@@ -582,4 +684,5 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         // Assert that the image status is pending due to no response from the AI backend
         Assert.Equal(ImageStatus.Pending, result.Status);
     }
+
 }

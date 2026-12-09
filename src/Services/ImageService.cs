@@ -26,9 +26,6 @@ public class ImageService(AppDbContext db)
         return imagesDTO;
     }
 
-    // Record used to check image access
-    public record CitizenInfo(int CitizenId, int ClassId, int OrganizationId);
-
     private ImageResponseDTO ConvertImageToResponseDTO(Image image)
     {
         return new ImageResponseDTO
@@ -259,58 +256,91 @@ public class ImageService(AppDbContext db)
             );
         }
 
-        List<int> userIds = user switch
+        List<int> allowedCitizenIds = [];
+        List<int> allowedClassIds = [];
+        List<int> allowedOrganizationIds = [];
+
+        if (user is Citizen citizen)
         {
-            // if citizen, use as is.
-            Citizen citizen => [citizen.Id],
+            // if supplied user id is citizen, use as is.
+            allowedCitizenIds.Add(citizen.Id);
 
-            // if non citizen, find citizens based on guardianship
-            NonCitizen nonCitizen => await _db.Guardianships
-                .Where(g => g.GuardianId == nonCitizen.Id)
-                .Select(g => g.CitizenId)
-                .ToListAsync(),
+            // required since lazy loading is not enabled.
+            var citizenDetails = await _db.Citizens
+                .AsNoTracking()
+                .Where(c => c.Id == citizen.Id)
+                .Include(c => c.Class)
+                .FirstOrDefaultAsync();
 
-            _ => []
-        };
+            if (citizenDetails?.Class is not null)
+            {
+                allowedClassIds.Add(citizenDetails.Class.Id);
+                allowedOrganizationIds.Add(citizenDetails.Class.OrganizationId);
+            }
+        }
+        else if (user is NonCitizen nonCitizen)
+        {
+            // Load each collection separately to avoid multiplying the query results.
+            var nonCitizenDetails = await _db.NonCitizens
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Where(n => n.Id == nonCitizen.Id)
+                .Include(n => n.Guardianships)
+                    .ThenInclude(g => g.Citizen)
+                    .ThenInclude(c => c!.Class)
+                .Include(n => n.EmployeeRoles)
+                    .ThenInclude(r => r.ClassRoles)
+                    .ThenInclude(cr => cr.Class)
+                .FirstOrDefaultAsync();
 
-        if (userIds.Count == 0)
+            if (nonCitizenDetails is not null)
+            {
+                foreach (var guardianship in nonCitizenDetails.Guardianships)
+                {
+                    allowedCitizenIds.Add(guardianship.CitizenId);
+
+                    var citizenClass = guardianship.Citizen?.Class;
+                    if (citizenClass is not null)
+                    {
+                        allowedClassIds.Add(citizenClass.Id);
+                        allowedOrganizationIds.Add(citizenClass.OrganizationId);
+                    }
+                }
+
+                foreach (var employeeRole in nonCitizenDetails.EmployeeRoles)
+                {
+                    foreach (var classRole in employeeRole.ClassRoles)
+                    {
+                        var assignedClass = classRole.Class;
+                        if (assignedClass is not null)
+                        {
+                            allowedClassIds.Add(assignedClass.Id);
+                            allowedOrganizationIds.Add(assignedClass.OrganizationId);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (allowedCitizenIds.Count == 0
+            && allowedClassIds.Count == 0
+            && allowedOrganizationIds.Count == 0)
             return TypedResults.Problem(
-                detail: $"Supplied user ID did not result in any citizen IDs: {userId}",
+                detail: $"Supplied user ID did not result in any accessible citizens, classes, or organizations: {userId}",
                 statusCode: StatusCodes.Status404NotFound
             );
 
-
-        List<CitizenInfo> citizensInfo = await _db.Citizens
-            .AsNoTracking()
-            .Where(c => userIds.Contains(c.Id))
-            .Where(c => c.Class != null)
-            .Select(c => new CitizenInfo(
-                c.Id,
-                c.ClassId,
-                c.Class!.OrganizationId
-            ))
-            .ToListAsync();
-
-        foreach (CitizenInfo ci in citizensInfo)
+        // Check the most specific access first: citizen, then class, then organization.
+        if (image.CitizenId is int imageCitizenId && allowedCitizenIds.Contains(imageCitizenId))
         {
-            // Citizen specific image
-            if (image.CitizenId is not null && image.CitizenId == ci.CitizenId)
-            {
-                Console.WriteLine($"Case 1 -- CID:{ci.CitizenId}, IMG_CID:{image.CitizenId}");
-                return TypedResults.Ok();
-            }
-            // Image is assigned to citizen's class
-            else if (image.ClassId is not null && image.ClassId == ci.ClassId)
-            {
-                Console.WriteLine($"Case 1 -- CCLID:{ci.CitizenId}, IMG_CCLID:{image.CitizenId}");
-                return TypedResults.Ok();
-            }
-            // Image is assigned to citizen's organization
-            else if (image.OrganizationId == ci.OrganizationId)
-            {
-                return TypedResults.Ok();
-            }
+            return TypedResults.Ok();
         }
+
+        if (image.ClassId is int imageClassId && allowedClassIds.Contains(imageClassId))
+            return TypedResults.Ok();
+
+        if (allowedOrganizationIds.Contains(image.OrganizationId))
+            return TypedResults.Ok();
 
         return TypedResults.Problem(
             detail: $"User ID: {userId} does not have access to this image!",
