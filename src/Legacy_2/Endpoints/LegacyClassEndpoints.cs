@@ -15,11 +15,11 @@ public static class LegacyClassEndpoints
     {
         // as of now, there only exists a single organization, so org_id = 1 is hardcoded.
         var classrooms = await organizationService.GetAllClassesInOrganizationAsync(1);
-        return [];
-        // return classrooms.Select(c => new ClassroomResponseDTO
-        // {
-        //     ClassId = c.ClassId,
-        //     ClassName = c.Name
-        // }).ToList();
+
+        return classrooms.Select(c => new ClassroomResponseDTO
+        {
+            ClassId = c.ClassId,
+            ClassName = c.Name
+        }).ToList();
     }
 }
