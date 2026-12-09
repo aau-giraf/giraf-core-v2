@@ -1,4 +1,5 @@
 global using System.Data;
+global using System.Security.Claims;
 
 global using Bogus;
 
@@ -22,5 +23,3 @@ global using Microsoft.AspNetCore.Mvc.Testing;
 global using Microsoft.EntityFrameworkCore;
 
 global using Xunit.Abstractions;
-
-global using System.Security.Claims;
