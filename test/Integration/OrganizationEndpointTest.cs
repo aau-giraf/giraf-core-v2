@@ -39,7 +39,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-    
+
     [Fact]
     public async Task GetOrganizationById_ReturnsCorrectResult()
     {
@@ -151,7 +151,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-    
+
     [Fact]
     public async Task GetAllClassesInOrganization_ReturnsCorrectResult()
     {
@@ -229,7 +229,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-    
+
     [Fact]
     public async Task CreateClassInOrganization_ReturnsCreatedClass()
     {
@@ -284,7 +284,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-    
+
     [Fact]
     public async Task CreateOrganization_ReturnsCreatedOrganization()
     {
@@ -367,7 +367,7 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
             await factory.ResetDatabaseAsync(); //Resets the DB for each test
         }
     }
-    
+
     [Fact]
     public async Task DeleteOrganization_ReturnsNoContent()
     {

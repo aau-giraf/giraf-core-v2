@@ -1,5 +1,7 @@
 ﻿using System.Net.Http.Headers;
+
 using giraf_core_v2.Auth;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace giraf_core_v2.Tests.Integration.SharedComponents;
@@ -23,7 +25,7 @@ internal static class Authentication
 
         return (client, seededUser);
     }
-    
+
     public static async Task<(HttpClient Client, SeededUser User)> CreateAuthenticatedClientCitizenAsync(
         GirafApiFactory factory, int seed)
     {

@@ -547,5 +547,4 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Null(fetchedGuardianships.Item2);
         Assert.Equal(HttpResponseType.Conflict.ToString(), fetchedGuardianships.Item1.ToString());
     }
-
 }
