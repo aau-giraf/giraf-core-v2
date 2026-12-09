@@ -7,6 +7,205 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     private readonly UserSeeder _userSeeder = new();
     private readonly OrganizationSeeder _organizationSeeder = new();
     private readonly ClassSeeder _classSeeder = new();
+    private readonly EmployeeRoleSeeder _employeeRoleSeeder = new();
+    private readonly ClassEmployeeRoleSeeder _classEmployeeRoleSeeder = new();
+
+    private static ClaimsPrincipal CreatePrincipal(int? userId, params RoleType[] roles)
+    {
+        var claims = new List<Claim>();
+        if (userId.HasValue)
+            claims.Add(new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString()));
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role.ToString())));
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
+
+
+    [Fact]
+    public async Task GetImagesAsync_SuperAdmin_ReturnsOnlyOrganizationAndClassImages()
+    {
+        await using var db = CreateDbContext();
+        var imagePath = Path.GetTempFileName();
+
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, [1, 2, 3]);
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
+            [
+                new(ClassId: null, OrganizationId: 1, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: 1, CitizenId: 42, Path: imagePath),
+                new(ClassId: 1, OrganizationId: 1, CitizenId: null, Path: imagePath)
+            ]);
+            images[0].TitleEn = "Organization image";
+            images[2].TitleEn = "Class image";
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(null, RoleType.SuperAdmin);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            Assert.Equal(2, response.Count);
+            // Alphabetical order
+            Assert.Equal(["Class image", "Organization image"], response.Select(image => image.TitleEn).Order().ToHashSet());
+            Assert.All(response, image => Assert.Equal(Convert.ToBase64String([1, 2, 3]), image.Base64File));
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Admin_ReturnsOrganizationImagesWithoutCitizenScope()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var seededAdmin = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen));
+        var admin = (NonCitizen)seededAdmin.User;
+
+        db.EmployeeRoles.Add(new EmployeeRole
+        {
+            NonCitizenId = admin.Id,
+            OrganizationId = organization.Id,
+            Role = RoleType.Admin
+        });
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(imagePath, [4, 5, 6]);
+
+            List<ImageOptions> imageOptions = [
+                new(ClassId: null, CitizenId: null, OrganizationId: organization.Id, Path: imagePath),
+                new(ClassId: null, CitizenId: 42, OrganizationId: organization.Id, Path: imagePath)
+            ];
+
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, count: 2, imageOptions);
+
+            images[0].TitleEn = "Included";
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(admin.Id, RoleType.Admin);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            var image = Assert.Single(response);
+            Assert.Equal("Included", image.TitleEn);
+            Assert.Equal(Convert.ToBase64String([4, 5, 6]), image.Base64File);
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Employee_ReturnsAssignedClassAndGlobalImages()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+
+        var assignedClass = await _classSeeder.SeedAsync(db, Seed, new ClassOptions(OrganizationId: organization.Id));
+        var otherClass = await _classSeeder.SeedAsync(db, Seed + 1,new ClassOptions(OrganizationId: organization.Id));
+
+        var seededEmployee = await _userSeeder.SeedAsync( db, Seed, new UserOptions(Type: UserType.NonCitizen));
+        var employee = (NonCitizen)seededEmployee.User;
+
+        var employeeRole = await _employeeRoleSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id, NonCitizenId: employee.Id, EmployeeRole: RoleType.Employee));
+        await _classEmployeeRoleSeeder.SeedAsync(db, Seed, new(ClassId: assignedClass.Id, EmployeeRoleId: employeeRole.Id));
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 4,
+            [
+                new(ClassId: assignedClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: otherClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: 1, Path: imagePath),
+            ]);
+            images[0].TitleEn = "Assigned class";
+            images[1].TitleEn = "Global";
+            images[2].TitleEn = "Other class";
+            images[3].TitleEn = "Citizen";
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(employee.Id, RoleType.Employee);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            // Alphabetical order
+            Assert.Equal(["Assigned class", "Global"],response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
+
+    [Fact]
+    public async Task GetImagesAsync_Guardian_ReturnsCitizenClassAndOrganizationImages()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new ClassOptions(OrganizationId: organization.Id));
+        var citizen1 = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+        var citizen2 = await _userSeeder.SeedAsync(db, Seed + 1, new UserOptions(Type: UserType.Citizen, ClassId: schoolClass.Id));
+        var guardian = await _userSeeder.SeedAsync(db, Seed, new UserOptions(Type: UserType.NonCitizen));
+
+        db.Guardianships.Add(new Guardianship
+        {
+            CitizenId = citizen1.User.Id,
+            GuardianId = guardian.User.Id,
+            GuardianType = GuardianType.Primary
+        });
+
+        db.Guardianships.Add(new Guardianship
+        {
+            CitizenId = citizen2.User.Id,
+            GuardianId = guardian.User.Id,
+            GuardianType = GuardianType.Primary
+        });
+
+        var imagePath = Path.GetTempFileName();
+        try
+        {
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 5,
+            [
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen1.User.Id, Path: imagePath),
+                new(ClassId: schoolClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen1.User.Id + 100, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: citizen2.User.Id, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath)
+            ]);
+            images[0].TitleEn = "Citizen1";
+            images[1].TitleEn = "Class";
+            images[2].TitleEn = "Other citizen";
+            images[3].TitleEn = "Citizen2";
+            images[4].TitleEn = "Organization";
+
+            await db.SaveChangesAsync();
+
+            var currentUser = CreatePrincipal(guardian.User.Id);
+            var result = await new ImageService(db).GetImagesAsync(currentUser);
+
+            var response = Assert.IsType<Ok<List<ImageResponseDTO>>>(result.Result).Value;
+            Assert.NotNull(response);
+            Assert.Equal(
+                ["Citizen1", "Citizen2", "Class"],
+                response.Select(image => image.TitleEn!).OrderBy(title => title).ToArray());
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
+    }
 
     [Fact]
     public async Task GetImageByTicketId_ImageExists_ReturnsImage()
@@ -21,16 +220,13 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         {
             await File.WriteAllBytesAsync(imagePath, imageBytes);
 
-            var image = new Image
-            {
-                Path = imagePath,
-                OriginApp = OriginApp.Foodplanner,
-                OrganizationId = 1,
-                TicketId = ticketId,
-                TitleDa = "Dansk titel",
-                TitleEn = "English title"
-            };
-            db.Images.Add(image);
+            var image = await _imageSeeder.SeedAsync(
+                db,
+                Seed,
+                new(ClassId: null, OrganizationId: 1, CitizenId: null, OriginApp: OriginApp.Foodplanner, Path: imagePath));
+            image.TicketId = ticketId;
+            image.TitleDa = "Dansk titel";
+            image.TitleEn = "English title";
             await db.SaveChangesAsync();
 
             var service = new ImageService(db);
@@ -78,14 +274,11 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var requestingCitizen = seededCitizens[0].User;
         var imageOwner = seededCitizens[1].User;
 
-        db.Images.Add(new Image
-        {
-            Path = "unused-image-file",
-            OriginApp = OriginApp.VTA,
-            OrganizationId = 1,
-            CitizenId = imageOwner.Id,
-            TicketId = "inaccessible-image"
-        });
+        var inaccessibleImage = await _imageSeeder.SeedAsync(
+            db,
+            Seed,
+            new(ClassId: null, OrganizationId: 1, CitizenId: imageOwner.Id, Path: "unused-image-file"));
+        inaccessibleImage.TicketId = "inaccessible-image";
         await db.SaveChangesAsync();
 
         var currentUser = new ClaimsPrincipal(new ClaimsIdentity(
@@ -148,31 +341,15 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var imagePath = Path.GetTempFileName();
         try
         {
-            db.Images.AddRange(
-                new Image
-                {
-                    Path = imagePath,
-                    OriginApp = OriginApp.VTA,
-                    CitizenId = guardianCitizen.User.Id,
-                    OrganizationId = organization.Id,
-                    TicketId = "guardian-citizen-image"
-                },
-                new Image
-                {
-                    Path = imagePath,
-                    OriginApp = OriginApp.VTA,
-                    ClassId = schoolClass.Id,
-                    OrganizationId = organization.Id,
-                    TicketId = "assigned-class-image"
-                },
-                new Image
-                {
-                    Path = imagePath,
-                    OriginApp = OriginApp.VTA,
-                    OrganizationId = organization.Id,
-                    TicketId = "assigned-organization-image"
-                }
-            );
+            var images = await _imageSeeder.SeedManyAsync(db, Seed, 3,
+            [
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: guardianCitizen.User.Id, Path: imagePath),
+                new(ClassId: schoolClass.Id, OrganizationId: organization.Id, CitizenId: null, Path: imagePath),
+                new(ClassId: null, OrganizationId: organization.Id, CitizenId: null, Path: imagePath)
+            ]);
+            images[0].TicketId = "guardian-citizen-image";
+            images[1].TicketId = "assigned-class-image";
+            images[2].TicketId = "assigned-organization-image";
             await db.SaveChangesAsync();
 
             // The request user's ID comes from the same claim used by image access checks.
@@ -206,22 +383,30 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
         var citizen = await _userSeeder.SeedAsync(db, Seed);
+        var imagePath = Path.GetTempFileName();
         List<ImageOptions> options = [
-            new(ClassId: null, CitizenId: citizen.User.Id),
-                new(ClassId: null, CitizenId: citizen.User.Id),
-                new(ClassId: null, CitizenId: citizen.User.Id)
+            new(ClassId: null, CitizenId: citizen.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen.User.Id, Path: imagePath)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, options);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByCitizenIdAsync(citizen.User.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -242,31 +427,39 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var citizens = await _userSeeder.SeedManyAsync(db, Seed, 2);
         var citizen1 = citizens[0];
         var citizen2 = citizens[1];
+        var imagePath = Path.GetTempFileName();
 
         List<ImageOptions> opt1 = [
-            new(ClassId: null, CitizenId: citizen1.User.Id),
-                new(ClassId: null, CitizenId: citizen1.User.Id),
-                new(ClassId: null, CitizenId: citizen1.User.Id)
+            new(ClassId: null, CitizenId: citizen1.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen1.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen1.User.Id, Path: imagePath)
         ];
 
         List<ImageOptions> opt2 = [
-            new(ClassId: null, CitizenId: citizen2.User.Id),
-                new(ClassId: null, CitizenId: citizen2.User.Id),
-                new(ClassId: null, CitizenId: citizen2.User.Id)
+            new(ClassId: null, CitizenId: citizen2.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen2.User.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: citizen2.User.Id, Path: imagePath)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByCitizenIdAsync(citizen1.User.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -300,22 +493,30 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
         var class_ = await _classSeeder.SeedAsync(db, Seed);
+        var imagePath = Path.GetTempFileName();
         List<ImageOptions> opt = [
-            new(ClassId: class_.Id, CitizenId: null),
-                new(ClassId: class_.Id, CitizenId: null),
-                new(ClassId: class_.Id, CitizenId: null)
+            new(ClassId: class_.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class_.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class_.Id, CitizenId: null, Path: imagePath)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(class_.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByClassIdAsync(class_.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -336,31 +537,39 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var classes = await _classSeeder.SeedManyAsync(db, Seed, 2);
         var class1 = classes[0];
         var class2 = classes[1];
+        var imagePath = Path.GetTempFileName();
 
         List<ImageOptions> opt1 = [
-            new(ClassId: class1.Id, CitizenId: null),
-                new(ClassId: class1.Id, CitizenId: null),
-                new(ClassId: class1.Id, CitizenId: null)
+            new(ClassId: class1.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class1.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class1.Id, CitizenId: null, Path: imagePath)
         ];
 
         List<ImageOptions> opt2 = [
-            new(ClassId: class2.Id, CitizenId: null),
-                new(ClassId: class2.Id, CitizenId: null),
-                new(ClassId: class2.Id, CitizenId: null)
+            new(ClassId: class2.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class2.Id, CitizenId: null, Path: imagePath),
+            new(ClassId: class2.Id, CitizenId: null, Path: imagePath)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(class1.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByClassIdAsync(class1.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -370,7 +579,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization = await _organizationSeeder.SeedAsync(db, seed: Seed);
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(organization.Id);
+        var result = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
         Assert.NotNull(result);
         Assert.Empty(result);
@@ -381,22 +590,30 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
     {
         await using var db = CreateDbContext();
         var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var imagePath = Path.GetTempFileName();
         List<ImageOptions> opt = [
-            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization.Id, Path: imagePath)
         ];
         var images = await _imageSeeder.SeedManyAsync(db, seed: Seed, count: 3, opt);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(organization.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByOrganizationIdAsync(organization.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            images.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                images.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
     [Fact]
@@ -405,7 +622,7 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         await using var db = CreateDbContext();
         var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(42);
+        var result = await service.GetImagesByOrganizationIdAsync(42);
 
         Assert.Null(result);
     }
@@ -417,31 +634,39 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
         var organizations = await _organizationSeeder.SeedManyAsync(db, Seed, 2);
         var organization1 = organizations[0];
         var organization2 = organizations[1];
+        var imagePath = Path.GetTempFileName();
 
         List<ImageOptions> opt1 = [
-            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization1.Id, Path: imagePath)
         ];
 
         List<ImageOptions> opt2 = [
-            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id),
-                new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id)
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id, Path: imagePath),
+            new(ClassId: null, CitizenId: null, OrganizationId: organization2.Id, Path: imagePath)
         ];
 
         var seededImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt1);
         var irrelevantImages = await _imageSeeder.SeedManyAsync(db, Seed, count: 3, opt2);
-        var service = new ImageService(db);
 
-        var result = await service.GetImagesByClassIdAsync(organization1.Id);
+        try
+        {
+            var service = new ImageService(db);
+            var result = await service.GetImagesByOrganizationIdAsync(organization1.Id);
 
-        Assert.NotNull(result);
-        Assert.Equal(3, result!.Count);
-        Assert.Equal(
-            seededImages.Select(x => x.Id).OrderBy(id => id),
-            result.Select(i => i.ImageId).OrderBy(id => id)
-        );
+            Assert.NotNull(result);
+            Assert.Equal(3, result!.Count);
+            Assert.Equal(
+                seededImages.Select(x => x.Id).OrderBy(id => id),
+                result.Select(i => i.ImageId).OrderBy(id => id)
+            );
+        }
+        finally
+        {
+            File.Delete(imagePath);
+        }
     }
 
 

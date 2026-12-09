@@ -10,6 +10,7 @@ public static class ImageEndpoints
     {
         var group = application.MapGroup("/images");
 
+        group.MapGet("/", GetImagesAsync).RequireAuthorization();
         group.MapGet("/{ticketId}", GetImageByTicketIdAsync).RequireAuthorization();
         group.MapGet("/Citizen/{citizenId}", GetImagesByCitizenIdAsync).RequireAuthorization();
         group.MapGet("/Organization/{organizationId}", GetImagesByOrganizationIdAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
@@ -17,6 +18,11 @@ public static class ImageEndpoints
         group.MapPost("/", PostImageAsync).RequireAuthorization();
         group.MapPost("/Generated", PostGeneratedImageAsync).RequireAuthorization();
         group.MapDelete("/{imageId}", DeleteImageAsync).RequireAuthorization();
+    }
+
+    private static async Task<Results<Ok<List<ImageResponseDTO>>, NotFound<string>>> GetImagesAsync(ClaimsPrincipal currentUser, ImageService imageService)
+    {
+        return await imageService.GetImagesAsync(currentUser);
     }
 
     private static async Task<Results<Ok<ImageResponseDTO>, NotFound<string>, ProblemHttpResult>> GetImageByTicketIdAsync(string ticketId, ClaimsPrincipal currentUser, ImageService imageService)
