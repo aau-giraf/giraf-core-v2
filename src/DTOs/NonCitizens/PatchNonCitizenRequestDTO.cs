@@ -14,7 +14,8 @@ public class PatchNonCitizenRequestDTO
     [Length(3, 255)]
     public string? LastName { get; set; }
 
-    [EmailAddress]
+    [MaxLength(255)]
+    [ValidEmail]
     public string? Email { get; set; }
 
     [Length(3, 255)]

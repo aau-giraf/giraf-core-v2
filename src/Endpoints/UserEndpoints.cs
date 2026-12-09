@@ -1,4 +1,5 @@
-using giraf_core_v2.Auth;
+using System.Security.Claims;
+
 using giraf_core_v2.Utils;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -13,49 +14,49 @@ public static class UserEndpoints
         var group = app.MapGroup("/users");
 
         group.MapGet("/me", GetCurrentUserAsync).RequireAuthorization();
-        group.MapDelete("/me", DeleteCurrentUserAsync).RequireAuthorization();
+        group.MapDelete("/{id:int}", DeleteCurrentUserAsync).RequireAuthorization();
         group.MapPatch("/me", UpdateCurrentUserAsync).RequireAuthorization();
-        group.MapPut("/me/password", UpdateUserPasswordAsync).RequireAuthorization();
+        group.MapPut("/me/password", UpdateUserPasswordAsync).RequireAuthorization(); // burde password change indgå i update current user?
         group.MapPost("/login", LoginAsync).RequireRateLimiting("rateLimitByIp");
     }
 
-    private static async Task<Results<Ok<User>, NotFound>> GetCurrentUserAsync(UserService userService, TokenProvider tokenProvider)
+    private static int GetCurrentUserIdAsync(ClaimsPrincipal currentUser)
     {
-        var user = await userService.GetCurrentUserAsync(1);
+        return int.Parse(currentUser.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? throw new Exception("User ID not found in JWT claim!"));
+    }
+
+    private static async Task<Results<Ok<GetCurrentUserDTO>, NotFound>> GetCurrentUserAsync(UserService userService, TokenProvider tokenProvider, ClaimsPrincipal currentUser)
+    {
+        var user = await userService.GetCurrentUserAsync(GetCurrentUserIdAsync(currentUser));
         return user == null ? TypedResults.NotFound() : TypedResults.Ok(user);
     }
 
-    private static async Task<Results<NoContent, NotFound, BadRequest>> DeleteCurrentUserAsync(UserService userService)
+    private static async Task<Results<NoContent, NotFound, ForbidHttpResult, BadRequest<string>>> DeleteCurrentUserAsync(int id, UserService userService, ClaimsPrincipal currentUser)
     {
-        // TODO: Get ID when authentication is enabled.
-        // if (id is null)
-        // {
-        //     return TypedResults.BadRequest();
-        // }
-        var result = await userService.DeleteCurrentUserAsync(1);
-        return result ? TypedResults.NoContent() : TypedResults.NotFound();
+        var result = await userService.DeleteCurrentUserAsync(GetCurrentUserIdAsync(currentUser), id);
+        return result switch
+        {
+            UserServiceResult.Succes => TypedResults.NoContent(),
+            UserServiceResult.NotFound => TypedResults.NotFound(),
+            UserServiceResult.Forbidden => TypedResults.Forbid(),
+            UserServiceResult.CanNotDeleteSelf => TypedResults.BadRequest("You can not delete yourself"),
+            _ => throw new InvalidOperationException($"Unexpected result: {result}")
+        };
     }
 
     private static async Task<Results<BadRequest, NotFound, Ok<User>>> UpdateCurrentUserAsync(
-        UserService userService, [FromBody] UpdateUserRequestDTO? inputUser)
+        UserService userService, ClaimsPrincipal currentUser, [FromBody] UpdateUserRequestDTO? inputUser)
     {
-        // TODO: get ID from authentication
         if (inputUser is null)
-        {
             return TypedResults.BadRequest();
-        }
 
-        var user = await userService.UpdateCurrentUserAsync(1, inputUser);
+        var user = await userService.UpdateCurrentUserAsync(GetCurrentUserIdAsync(currentUser), inputUser);
         return user == null ? TypedResults.NotFound() : TypedResults.Ok(user);
     }
 
-    private static async Task<Results<BadRequest, NotFound, UnauthorizedHttpResult, NoContent>> UpdateUserPasswordAsync(UserService userService, [FromBody] UpdatePasswordRequestDTO? updatePassword)
+    private static async Task<Results<BadRequest, NotFound, UnauthorizedHttpResult, NoContent>> UpdateUserPasswordAsync(UserService userService, ClaimsPrincipal currentUser, [FromBody] UpdatePasswordRequestDTO updatePassword)
     {
-        if (updatePassword is null)
-        {
-            return TypedResults.BadRequest();
-        }
-        var status = await userService.UpdateUserPasswordAsync(2, updatePassword);
+        var status = await userService.UpdateUserPasswordAsync(GetCurrentUserIdAsync(currentUser), updatePassword);
 
         return status switch
         {

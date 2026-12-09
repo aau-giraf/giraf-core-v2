@@ -8,10 +8,10 @@ public static class CitizenEndpoints
     {
         var group = app.MapGroup("/citizens");
 
-        group.MapGet("/{citizenId}", GetCitizenAsync);
-        group.MapPost("", CreateCitizenAsync);
-        group.MapPatch("/{citizenId}", UpdateCitizenAsync);
-        group.MapDelete("/{citizenId}", DeleteCitizenAsync);
+        group.MapGet("/{citizenId}", GetCitizenAsync).RequireAuthorization();
+        group.MapPost("", CreateCitizenAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
+        group.MapPatch("/{citizenId}", UpdateCitizenAsync).RequireGuardianships(GuardianType.Primary, GuardianType.Entrusted); // Er dette rigtigt
+        group.MapDelete("/{citizenId}", DeleteCitizenAsync).RequireRoles(RoleType.Admin);
     }
 
     private static async Task<Results<Ok<GetCitizenResponseDTO>, NotFound>> GetCitizenAsync(int citizenId, CitizenService citizenService)

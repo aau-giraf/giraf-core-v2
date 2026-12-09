@@ -11,28 +11,27 @@ public static class OrganizationEndpoints
     {
         var group = application.MapGroup("/organizations");
 
-        group.MapGet("/", GetOrganizationsAsync);
+        group.MapGet("/", GetOrganizationsAsync).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapGet("/{organizationId:int}", GetOrganizationByIdAsync);
+        group.MapGet("/{organizationId:int}", GetOrganizationByIdAsync).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganizationAsync);
+        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganizationAsync).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapGet("/{organizationId:int}/classes", GetClassesInOrganizationAsync);
+        group.MapGet("/{organizationId:int}/classes", GetClassesInOrganizationAsync).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganizationAsync);
+        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPost("/", CreateOrganizationAsync);
+        group.MapPost("/", CreateOrganizationAsync).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", PutEmployeeRoleAsync);
+        group.MapPut("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", PutEmployeeRoleAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapPatch("/{organizationId:int}", UpdateOrganizationAsync);
+        group.MapPatch("/{organizationId:int}", UpdateOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
 
-        group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteEmployeeRoleAsync);
+        group.MapDelete("/{organizationId:int}/members/{nonCitizenId:int}/{role:alpha}", DeleteEmployeeRoleAsync).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapDelete("/{organizationId:int}", DeleteOrganizationAsync);
+        group.MapDelete("/{organizationId:int}", DeleteOrganizationAsync).RequireRoles(RoleType.SuperAdmin);
 
-        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganizationAsync);
-
+        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
     }
 
     private static async Task<Results<Ok<List<GetOrganizationResponseDTO>>, NotFound>> GetOrganizationsAsync(OrganizationService organizationService)
