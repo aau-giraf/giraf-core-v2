@@ -1,7 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 
-using giraf_core_v2.Auth;
 using giraf_core_v2.Data.Seeding;
 using giraf_core_v2.Utils;
 
