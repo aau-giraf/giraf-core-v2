@@ -24,7 +24,7 @@ public class EmployeeRole
 public enum RoleType
 {
     //Based on use cases, further determine which needed enum values
-    Employee
+    Employee, Admin, SuperAdmin
 }
 
 public class EmployeeRoleConfiguration : IEntityTypeConfiguration<EmployeeRole>

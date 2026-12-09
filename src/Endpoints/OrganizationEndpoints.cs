@@ -7,17 +7,25 @@ public static class OrganizationEndpoints
 {
     public static void MapOrganizationEndpoints(this WebApplication application)
     {
-        var group = application.MapGroup("/organizations").RequireAuthorization();
+        var group = application.MapGroup("/organizations");
 
-        group.MapGet("/", GetAllOrganizationsAsync);
-        group.MapGet("/{organizationId:int}", GetOrganizationByIdAsync);
-        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganizationAsync);
-        group.MapGet("/{organizationId:int}/classes", GetAllClassesInOrganizationAsync);
-        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganizationAsync);
-        group.MapPost("/", CreateOrganizationAsync);
-        group.MapPatch("/{organizationId:int}", UpdateOrganizationAsync);
-        group.MapDelete("/{organizationId:int}", DeleteOrganizationAsync);
-        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganizationAsync);
+        group.MapGet("/", GetAllOrganizationsAsync).RequireRoles(RoleType.SuperAdmin);
+
+        group.MapGet("/{organizationId:int}", GetOrganizationByIdAsync).RequireRoles(RoleType.SuperAdmin);
+
+        group.MapGet("/{organizationId:int}/classes/{classId:int}", GetClassInOrganizationAsync).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
+
+        group.MapGet("/{organizationId:int}/classes", GetAllClassesInOrganizationAsync).RequireRoles(RoleType.Employee, RoleType.Admin, RoleType.SuperAdmin);
+
+        group.MapPost("/{organizationId:int}/classes", CreateClassInOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
+
+        group.MapPost("/", CreateOrganizationAsync).RequireRoles(RoleType.SuperAdmin);
+
+        group.MapPatch("/{organizationId:int}", UpdateOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
+
+        group.MapDelete("/{organizationId:int}", DeleteOrganizationAsync).RequireRoles(RoleType.SuperAdmin);
+
+        group.MapDelete("/{organizationId:int}/classes/{classId:int}", DeleteClassInOrganizationAsync).RequireRoles(RoleType.Admin, RoleType.SuperAdmin);
     }
 
     private static async Task<Ok<List<OrganizationResponseDTO>>> GetAllOrganizationsAsync(OrganizationService organizationService)
