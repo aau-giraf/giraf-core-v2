@@ -17,10 +17,6 @@ public class GetCurrentUserDTO
     [MaxLength(255)]
     public required string UserName { get; init; }
 
-    [MaxLength(255)]
-    [ValidEmail]
-    public string? Email { get; set; }
-
     [Required]
     public List<int> OrganizationIds { get; set; } = [];
 }

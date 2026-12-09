@@ -22,7 +22,7 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-            await _employeeRoleSeeder.SeedAsync(db, Seed, new (organization.Id, user.User.Id, RoleType.Employee));
+            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
             return (user, organization);
         });
         var client = factory.CreateClient();
@@ -157,87 +157,6 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         try
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task UpdateUserEmail_ReturnsNoContent()
-    {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
-
-        UpdateUserEmailDTO requestBody = new()
-        {
-            OldEmail = ((NonCitizen)seededUser.User).Email,
-            NewEmail = $"new.email{Seed}@example.com",
-            Password = seededUser.PlainPassword
-        };
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(seededUser.User, []));
-
-        var response = await client.PutAsJsonAsync("/users/me/email", requestBody);
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task UpdateUserEmail_ReturnsConflict()
-    {
-        var seededUsers = await factory.ArrangeAsync(async db => await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)]));
-
-        UpdateUserEmailDTO requestBody = new()
-        {
-            OldEmail = ((NonCitizen)seededUsers[0].User).Email,
-            NewEmail = ((NonCitizen)seededUsers[1].User).Email,
-            Password = seededUsers[0].PlainPassword
-        };
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(seededUsers[0].User, []));
-
-        var response = await client.PutAsJsonAsync("/users/me/email", requestBody);
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        }
-        finally
-        {
-            await factory.ResetDatabaseAsync();
-        }
-    }
-
-    [Fact]
-    public async Task UpdateUserEmail_ReturnsBadRequest()
-    {
-        var seededUser = await factory.ArrangeAsync(async db => await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
-
-        UpdateUserEmailDTO requestBody = new()
-        {
-            OldEmail = ((NonCitizen)seededUser.User).Email,
-            NewEmail = $"new.email{Seed}@example.com",
-            Password = seededUser.PlainPassword + "wrong"
-        };
-
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new TokenProvider().Create(seededUser.User, []));
-
-        var response = await client.PutAsJsonAsync("/users/me/email", requestBody);
-
-        try
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
         finally
         {
