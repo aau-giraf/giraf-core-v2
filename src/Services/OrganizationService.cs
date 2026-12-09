@@ -118,11 +118,9 @@ public class OrganizationService(AppDbContext db)
             OrganizationId = organizationId,
         };
 
-        // TODO: Ask group 16 if we should enforce class name uniqueness.
-
         _db.Classes.Add(newClass);
 
-        await _db.SaveChangesAsync(); // Try/catch, org kan være slettet siden tjekket i starten
+        await _db.SaveChangesAsync(); // TODO: try/catch her, da klassens organization kan være slettet siden tjekket i starten, hvilket vil smide en exception.
 
         return (OrganizationServiceResult.Success, new ClassResponseDTO
         {
@@ -162,7 +160,7 @@ public class OrganizationService(AppDbContext db)
 
         organization.Name = updateOrganizationDto.Name.ToLower();
 
-        await _db.SaveChangesAsync(); // TODO: try/catch da org kunne være slettet
+        await _db.SaveChangesAsync(); // TODO: try/catch da org kunne være slettet.
 
         return (OrganizationServiceResult.Success, new OrganizationResponseDTO
         {
