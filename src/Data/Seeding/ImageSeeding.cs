@@ -9,8 +9,8 @@ public class ImageSeeding : ISeeding
         if (context.Set<Image>().Any()) return;
 
         Citizen citizen = context.Set<Citizen>().First(user => user.Username == "mikkel123");
-        Class citizenClass = context.Set<Class>().First(class_ => class_.Name == "3.Y");
-        Class schoolClass = context.Set<Class>().First(class_ => class_.Name == "4.B");
+        Class citizenClass = context.Set<Class>().First(schoolClass => schoolClass.Name == "3.Y");
+        Class schoolClass = context.Set<Class>().First(schoolClass => schoolClass.Name == "4.B");
         Class birkehoejenClass = context.Set<Class>().First(class_ => class_.Name == "1.A");
         Organization organization = context.Set<Organization>().First(org => org.Name == "Birkehøjen");
 
