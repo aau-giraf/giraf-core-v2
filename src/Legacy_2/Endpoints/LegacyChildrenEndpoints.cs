@@ -14,10 +14,10 @@ public static class LegacyChildrenEndpoints
         group.MapDelete("/RemoveParentFromChild/{childId}/parents/{userId}", RemoveParentFromChild);
     }
 
-    private static async Task<Results<NoContent, NotFound>> RemoveParentFromChild(NonCitizenService nonCitizenService, int childId, int userId)
+    private static async Task<Results<NoContent, BadRequest>> RemoveParentFromChild(NonCitizenService nonCitizenService, int childId, int userId)
     {
         bool success = await nonCitizenService.DeleteGuardianshipAsync(userId, new GuardianshipRequestDTO { CitizenId = childId });
-        return success ? TypedResults.NoContent() : TypedResults.NotFound();
+        return success ? TypedResults.NoContent() : TypedResults.BadRequest();
     }
 
 
