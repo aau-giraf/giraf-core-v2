@@ -39,9 +39,12 @@ public static class LegacyClassEndpoints
     {
         int orgId = 1; // Currently only Egebakken
         OrganizationServiceResult result;
-        try {
+        try
+        {
             result = await organizationService.DeleteClassInOrganizationAsync(orgId, ClassId);
-        } catch {
+        }
+        catch
+        {
             return TypedResults.BadRequest();
         }
         return result == OrganizationServiceResult.Success ? TypedResults.Ok(1) : TypedResults.BadRequest();
