@@ -96,8 +96,11 @@ app.MapOrganizationEndpoints();
 app.MapUserEndpoints();
 app.MapCitizenEndpoints();
 app.MapNonCitizenEndpoints();
-app.MapLegacyClassEndpoints();
 app.MapImageEndpoints();
+
+app.MapLegacyClassEndpoints();
+app.MapLegacyAdminEndpoints();
+app.MapLegacyChildrenEndpoints();
 
 app.UseRateLimiter();
 
