@@ -16,7 +16,7 @@ public static class LegacyChildrenEndpoints
 
     private static async Task<Results<NoContent, BadRequest>> RemoveParentFromChild(NonCitizenService nonCitizenService, int childId, int userId)
     {
-        bool success = await nonCitizenService.DeleteGuardianshipAsync(userId, new GuardianshipRequestDTO { CitizenId = childId });
+        bool success = await nonCitizenService.DeleteGuardianshipAsync(userId, childId);
         return success ? TypedResults.NoContent() : TypedResults.BadRequest();
     }
 
@@ -48,8 +48,8 @@ public static class LegacyChildrenEndpoints
         var guardianships = await nonCitizenService.PostGuardianshipAsync(nonCitizenId, child);
         return guardianships.Item1 switch
         {
-            HttpResponseType.NotFound => TypedResults.NotFound(),
-            HttpResponseType.Ok => TypedResults.NoContent(),
+            NonCitizenServiceResult.NonCitizenNotFound => TypedResults.NotFound(),
+            NonCitizenServiceResult.Ok => TypedResults.NoContent(),
             _ => TypedResults.BadRequest()
         };
     }

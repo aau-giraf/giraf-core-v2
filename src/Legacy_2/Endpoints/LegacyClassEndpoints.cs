@@ -19,8 +19,8 @@ public static class LegacyClassEndpoints
     private static async Task<Results<Created<int>, BadRequest>> CreateClassInOrganization(OrganizationService organizationservice, string ClassroomName)
     {
         var requestCreateClass = new CreateClassRequestDTO { Name = ClassroomName };
-        var createdClass = await organizationservice.CreateClassInOrganizationAsync(requestCreateClass, 1); //org ID is 1, because it will always be Egebakken
-        return createdClass == null ? TypedResults.BadRequest() : TypedResults.Created("", 1); // empty uri on success
+        var (result, classroom) = await organizationservice.CreateClassInOrganizationAsync(requestCreateClass, 1); //org ID is 1, because it will always be Egebakken
+        return result == OrganizationServiceResult.Success ? TypedResults.Created("", 1) : TypedResults.BadRequest(); // empty uri on success
     }
 
     private static async Task<List<ClassroomResponseDTO>> GetAllClassrooms(OrganizationService organizationService)
@@ -38,10 +38,13 @@ public static class LegacyClassEndpoints
     private static async Task<Results<Ok<int>, BadRequest>> DeleteClassInOrganization(OrganizationService organizationService, int ClassId)
     {
         int orgId = 1; // Currently only Egebakken
-
-        bool result = await organizationService.DeleteClassInOrganizationAsync(orgId, ClassId);
-        int response = (result == true ? 1 : 0);
-        return result ? TypedResults.Ok(response) : TypedResults.BadRequest();
+        OrganizationServiceResult result;
+        try {
+            result = await organizationService.DeleteClassInOrganizationAsync(orgId, ClassId);
+        } catch {
+            return TypedResults.BadRequest();
+        }
+        return result == OrganizationServiceResult.Success ? TypedResults.Ok(1) : TypedResults.BadRequest();
     }
 
 }
