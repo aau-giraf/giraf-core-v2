@@ -10,6 +10,8 @@ public class GuardianshipSeeding : ISeeding
         NonCitizen[] guardians = context.Set<NonCitizen>().ToArray();
         Citizen[] citizens = context.Set<Citizen>().ToArray();
 
+        // TODO: Correct this so you can see who is in the guardianship, ex: "Mikkel" instead of nonCitizens[0].
+        // see other seeders for inspiration.
         Guardianship[] guardianships = [
             new()
             {

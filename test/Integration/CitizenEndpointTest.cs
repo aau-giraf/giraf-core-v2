@@ -88,8 +88,8 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Admin));
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, @class);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return (user, schoolClass);
         });
 
         CreateCitizenRequestDTO requestBody = new Faker<CreateCitizenRequestDTO>().UseSeed(Seed)
@@ -127,8 +127,8 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, @class);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return (user, schoolClass);
         });
 
         CreateCitizenRequestDTO requestBody = new Faker<CreateCitizenRequestDTO>().UseSeed(Seed)
@@ -191,10 +191,10 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.Username, f => isUsernameChanged ? f.Person.UserName : null);
 
         var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Primary]);
-        var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
 
         try
         {
+            var response = await client.PatchAsJsonAsync($"/citizens/{citizen.User.Id}", requestBody);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var citizenJson = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizenJson);
@@ -219,8 +219,8 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, @class);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return (user, schoolClass);
         });
 
         var client = factory.CreateClient();
@@ -277,9 +277,9 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         var (employee, citizen) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
 
-            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: @class.Id)]);
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: schoolClass.Id)]);
 
             return (users[0], users[1]);
         });
@@ -307,9 +307,9 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         var (employee, citizen) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
 
-            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: @class.Id)]);
+            var users = await _userSeeder.SeedManyAsync(db, Seed, 2, [new(Type: UserType.NonCitizen), new(Type: UserType.Citizen, ClassId: schoolClass.Id)]);
 
             await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, users[0].User.Id, RoleType.Admin));
             return (users[0], users[1]);
@@ -337,8 +337,8 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
             await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Admin));
-            var @class = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, @class);
+            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+            return (user, schoolClass);
         });
 
         var client = CreateAuthenticatedClient(seededUser.User, [RoleType.Admin]);

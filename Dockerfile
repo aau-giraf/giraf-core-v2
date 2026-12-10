@@ -51,6 +51,8 @@ RUN apk add --no-cache krb5-libs
 # Copy everything needed to run the app from the "build" stage.
 COPY --from=build /app .
 COPY appsettings.json .
+COPY images/ /app/images/
+COPY images/ /app/default-images/
 
 # The app user cannot create directories under /app. Uploads are written to /app/images.
 RUN mkdir -p /app/images && chown $APP_UID /app/images

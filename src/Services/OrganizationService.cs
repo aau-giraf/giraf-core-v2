@@ -1,320 +1,208 @@
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 namespace giraf_core_v2.Services;
+
+public enum OrganizationServiceResult
+{
+    Success,
+    OrganizationNotFound,
+    ClassNotFound,
+    GuardianNotFound,
+    CitizenNotFound,
+    GuardianshipAlreadyExists,
+    UserNotFound,
+    UserRoleAlreadyExists,
+    UserRoleNotFound,
+}
 
 public class OrganizationService(AppDbContext db)
 {
     private readonly AppDbContext _db = db;
 
-    public async Task<List<GetOrganizationResponseDTO>> GetOrganizationsAsync()
+    private static bool IsUniqueConstraintViolation(Exception exception)
     {
-        // Fetch organizations
-        var organizations = await _db.Organizations.ToListAsync();
-
-        // List of organizationDTOs
-        List<GetOrganizationResponseDTO> organizationsDtoList = new List<GetOrganizationResponseDTO>();
-
-        foreach (Organization organization in organizations)
+        return exception.GetBaseException() is PostgresException
         {
-            GetOrganizationResponseDTO responseOrganization = new GetOrganizationResponseDTO
-            {
-                OrganizationId = organization.Id,
-                Name = organization.Name,
-            };
-            // Add each organization that has been converted to dto to the list
-            organizationsDtoList.Add(responseOrganization);
-        }
-        return organizationsDtoList;
+            SqlState: PostgresErrorCodes.UniqueViolation
+        };
     }
 
-    // Fetch the organization by organizationId from the route parameter
-    public async Task<GetOrganizationResponseDTO?> GetOrganizationByIdAsync(int organizationId)
+    public async Task<List<OrganizationResponseDTO>> GetAllOrganizationsAsync()
     {
-        var organization = await _db.Organizations.FindAsync(organizationId);
+        return await _db.Organizations
+            .Select(o => new OrganizationResponseDTO
+            {
+                OrganizationId = o.Id,
+                Name = o.Name,
+            })
+            .ToListAsync();
+    }
+
+    public async Task<(OrganizationServiceResult, OrganizationResponseDTO?)> GetOrganizationByIdAsync(int organizationId)
+    {
+        OrganizationResponseDTO? organization = await _db.Organizations
+        .Where(o => o.Id == organizationId)
+        .Select(o => new OrganizationResponseDTO
+        {
+            OrganizationId = o.Id,
+            Name = o.Name,
+        })
+        .FirstOrDefaultAsync();
 
         if (organization is null)
         {
-            return null;
+            return (OrganizationServiceResult.OrganizationNotFound, null);
         }
 
-        GetOrganizationResponseDTO responseOrganization = new GetOrganizationResponseDTO
-        {
-            OrganizationId = organization!.Id,
-            Name = organization.Name,
-        };
-        return responseOrganization;
+        return (OrganizationServiceResult.Success, organization);
     }
 
-    // Delete organization by organizationId from the route parameter
-    public async Task<bool> DeleteOrganizationAsync(int organizationId)
+    public async Task<(OrganizationServiceResult, GetClassResponseDTO?)> GetClassInOrganizationAsync(int organizationId, int classId)
     {
-        // Fetch organization and delete it
-        if (await _db.Organizations.AnyAsync(o => o.Id == organizationId))
-        {
-            var organization = await _db.Organizations
-            .FindAsync(organizationId);
-
-            if (organization!.Id == organizationId && organization is not null)
+        var schoolClass = await _db.Classes
+            .Where(c => c.OrganizationId == organizationId && c.Id == classId)
+            .Select(c => new GetClassResponseDTO
             {
-                _db.Organizations.Remove(organization);
-                await _db.SaveChangesAsync();
-                return true;
-            }
-        }
-        return false;
-    }
+                ClassId = c.Id,
+                Name = c.Name,
+                OrganizationId = c.OrganizationId,
+            })
+            .FirstOrDefaultAsync();
 
-    public async Task<GetClassInOrganizationResponseDTO?> GetClassInOrganizationAsync(int organizationId, int classId)
-    {
-        // Fetch the class tuple, where the column OrganizationId equals organizationId and
-        // the column Id equals classId from the route parameter
-        var selectedClass = await _db.Classes
-            .FirstOrDefaultAsync(c => c.Id == classId && c.OrganizationId == organizationId);
-
-        if (selectedClass is null)
+        if (schoolClass is not null)
         {
-            return null;
+            return (OrganizationServiceResult.Success, schoolClass);
         }
 
-        // Return correctly formatted response
-        GetClassInOrganizationResponseDTO responseClassInOrganization = new GetClassInOrganizationResponseDTO
+        if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
         {
-            ClassId = selectedClass!.Id,
-            Name = selectedClass.Name,
-            OrganizationId = selectedClass.OrganizationId,
-        };
-        return responseClassInOrganization;
+            return (OrganizationServiceResult.OrganizationNotFound, null);
+        }
+
+        return (OrganizationServiceResult.ClassNotFound, null);
     }
 
-    public async Task<List<GetClassInOrganizationResponseDTO>> GetClassesInOrganizationAsync(int organizationId)
+    public async Task<(OrganizationServiceResult, List<GetClassResponseDTO>)> GetAllClassesInOrganizationAsync(int organizationId)
     {
-        // Fetch all class tuples, where the column OrganizationId equals route parameter organizationId
-        var classes = await _db.Classes
-            .Where(c => c.OrganizationId == organizationId).AsNoTracking().ToListAsync();
-
-        // List of ClassInOrganizationDTOs
-        List<GetClassInOrganizationResponseDTO> classesInOrganizationDtoList = new List<GetClassInOrganizationResponseDTO>();
-
-        foreach (Class selectedClass in classes)
+        // Ensure that the specified organization exists.
+        if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
         {
-            GetClassInOrganizationResponseDTO responseClassInOrganization = new GetClassInOrganizationResponseDTO
+            return (OrganizationServiceResult.OrganizationNotFound, []);
+        }
+
+        // Fetch the classes and return the list.
+        return (OrganizationServiceResult.Success, await _db.Classes
+            .Where(c => c.OrganizationId == organizationId)
+            .Select(c => new GetClassResponseDTO
             {
-                ClassId = selectedClass.Id,
-                Name = selectedClass.Name,
-                OrganizationId = selectedClass.OrganizationId,
-            };
-            // Add each class that has been converted to dto to the list
-            classesInOrganizationDtoList.Add(responseClassInOrganization);
-        }
-        return classesInOrganizationDtoList;
+                ClassId = c.Id,
+                Name = c.Name,
+                OrganizationId = c.OrganizationId,
+            })
+            .ToListAsync());
     }
 
-    public async Task<bool> DeleteClassInOrganizationAsync(int organizationId, int classId)
+    public async Task<(OrganizationServiceResult, GetClassResponseDTO?)> CreateClassInOrganizationAsync(CreateClassRequestDTO createClassRequestDto, int organizationId)
     {
-        // Fetch the class with classId and organizationId matching Route parameters
-        if (await _db.Classes.AnyAsync(c => c.Id == classId && c.OrganizationId == organizationId))
+        // Ensure that the specified organization exists.
+        if (!await _db.Organizations.AnyAsync(o => o.Id == organizationId))
         {
-            var selectedClass = await _db.Classes
-            .FirstOrDefaultAsync(c => c.Id == classId && c.OrganizationId == organizationId);
-
-            if (selectedClass!.Id == classId && selectedClass.OrganizationId == organizationId)
-            {
-                _db.Classes.Remove(selectedClass);
-                await _db.SaveChangesAsync();
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public async Task<CreateClassResponseDTO?> CreateClassInOrganizationAsync(CreateClassRequestDTO createClass, int organizationId)
-    {
-        // Fetch organization instance from db (Required in Class model)
-        var organization = await _db.Organizations.FindAsync(organizationId);
-
-        if (organization is null)
-        {
-            return null;
+            return (OrganizationServiceResult.OrganizationNotFound, null);
         }
 
-        // Create new instance of class
-        Class createdClass = new Class
+        Class newClass = new()
         {
-            Name = createClass.Name,
-            OrganizationId = organization!.Id,
-            Organization = organization,
+            Name = createClassRequestDto.Name.ToLower(),
+            OrganizationId = organizationId,
         };
 
-        // Check if the createdClass already exists as a tuple in the classes relation.
-        // We check this by attributes: Name and organizationId
-        // Ensures that an organization can not hold two classes named: 4a
-        bool checkTupleAlreadyExist = await _db.Classes.AnyAsync(c => c.Name == createClass.Name && c.OrganizationId == organizationId);
+        _db.Classes.Add(newClass);
 
-        // Insert the new instance tuple into the db.
-        if (createdClass.Name is not null && createdClass.Organization is not null && checkTupleAlreadyExist is false)
+        await _db.SaveChangesAsync(); // TODO: try/catch her, da klassens organization kan være slettet siden tjekket i starten, hvilket vil smide en exception.
+
+        return (OrganizationServiceResult.Success, new GetClassResponseDTO
         {
-            _db.Classes.Add(createdClass);
-            await _db.SaveChangesAsync();
-        }
-
-        // Fetch the new class in the db.
-        // The db makes the class Id on insert, which is required in the response body
-        // It is therefore we insert it in the db, and then fetches that same entry now containing id.
-        Class newClass = _db.Classes.FirstOrDefault(c => c.Name == createdClass.Name
-                && c.OrganizationId == createdClass.OrganizationId)!;
-
-        if (newClass is null)
-        {
-            return null;
-        }
-
-        // Return correctly formatted response
-        CreateClassResponseDTO responseClass = new CreateClassResponseDTO
-        {
-            ClassId = newClass!.Id,
+            ClassId = newClass.Id,
             Name = newClass.Name,
             OrganizationId = newClass.OrganizationId,
-        };
-
-        return responseClass;
-
+        });
     }
 
-
-    public async Task<GetOrganizationResponseDTO?> CreateOrganizationAsync(CreateOrganizationRequestDTO createOrganization)
+    public async Task<(OrganizationServiceResult, OrganizationResponseDTO?)> CreateOrganizationAsync(OrganizationDTO createOrganizationDto)
     {
-        // Check if the name specified in the requestbody is already taken
-        bool checkNameAlreadyExist = await _db.Organizations.AnyAsync(o => o.Name == createOrganization.Name);
-
-        // Create new instance of Organization
-        Organization createdOrganization = new Organization
+        var newOrganization = new Organization
         {
-            Name = createOrganization.Name,
+            Name = createOrganizationDto.Name.ToLower(),
         };
 
-        // Insert the new instance tuple into the db.
-        if (createdOrganization.Name is not null && checkNameAlreadyExist is false)
-        {
-            _db.Organizations.Add(createdOrganization);
-            await _db.SaveChangesAsync();
-        }
+        _db.Organizations.Add(newOrganization);
 
-        // Fetch the new organization in the db.
-        // The db makes the organization Id on insert, which is required in the response body
-        // It is therefore we insert it in the db, and then fetches that same entry now containing id.
-        Organization newOrganization = _db.Organizations.FirstOrDefault(o => o.Name == createdOrganization.Name)!;
+        await _db.SaveChangesAsync();
 
-        if (newOrganization is null)
-        {
-            return null;
-        }
-
-        // Return correctly formatted response
-        GetOrganizationResponseDTO responseOrganization = new GetOrganizationResponseDTO
+        return (OrganizationServiceResult.Success, new OrganizationResponseDTO
         {
             OrganizationId = newOrganization.Id,
             Name = newOrganization.Name,
-        };
-
-        return responseOrganization;
-
+        });
     }
 
-    public async Task<GetOrganizationResponseDTO?> UpdateOrganizationAsync(CreateOrganizationRequestDTO updateOrganization, int organizationId)
+    public async Task<(OrganizationServiceResult, OrganizationResponseDTO?)> UpdateOrganizationAsync(OrganizationDTO updateOrganizationDto, int organizationId)
     {
-        // Find the organization in db
-        var organization = await _db.Organizations.FindAsync(organizationId);
+        // Ensure that the specified organization exists.
+        Organization? organization = await _db.Organizations.FirstOrDefaultAsync(o => o.Id == organizationId);
 
         if (organization is null)
         {
-            return null;
+            return (OrganizationServiceResult.OrganizationNotFound, null);
         }
 
-        // Check if the name specified in the request is already taken, including if the name is not changed it is taken.
-        bool nameAlreadyExist = await _db.Organizations.AnyAsync(o => o.Name == updateOrganization.Name);
+        organization.Name = updateOrganizationDto.Name.ToLower();
 
-        if (organization!.Id == organizationId && nameAlreadyExist is false && updateOrganization.Name is not null)
+        await _db.SaveChangesAsync(); // TODO: try/catch da org kunne være slettet.
+
+        return (OrganizationServiceResult.Success, new OrganizationResponseDTO
         {
-            organization.Name = updateOrganization.Name;
+            OrganizationId = organization.Id,
+            Name = organization.Name,
+        });
+    }
+
+    public async Task<OrganizationServiceResult> DeleteOrganizationAsync(int organizationId)
+    {
+        Organization? organization = await _db.Organizations.FirstOrDefaultAsync(o => o.Id == organizationId);
+
+        if (organization is null)
+        {
+            return OrganizationServiceResult.OrganizationNotFound;
         }
 
-        // Save the updated organization in db.
+        _db.Organizations.Remove(organization);
         await _db.SaveChangesAsync();
 
-        // Find the updated organization in db
-        var updatedOrganization = await _db.Organizations.FindAsync(organizationId);
-
-        if (updatedOrganization is null)
-        {
-            return null;
-        }
-
-        // Return correctly formatted response
-        GetOrganizationResponseDTO responseOrganization = new GetOrganizationResponseDTO
-        {
-            OrganizationId = updatedOrganization!.Id,
-            Name = updatedOrganization.Name,
-        };
-
-        return responseOrganization;
+        return OrganizationServiceResult.Success;
     }
 
-    public async Task<bool> DeleteEmployeeRoleAsync(int organizationId, int nonCitizenId, RoleType role)
+    public async Task<OrganizationServiceResult> DeleteClassInOrganizationAsync(int organizationId, int classId)
     {
-        /*Consider direct deletion instead of 2 round trips. Implications of EF Core change tracking unknown.
-        * Be aware of composite key ordering of EmployeeRole. */
-        if (await _db.EmployeeRoles.FindAsync(nonCitizenId, role, organizationId) is EmployeeRole employeeRole)
+        bool organizationExists = await _db.Organizations.AnyAsync(o => o.Id == organizationId);
+
+        if (!organizationExists)
         {
-            _db.EmployeeRoles.Remove(employeeRole);
-            await _db.SaveChangesAsync();
-            //Deletion occured, indicate for HTTP response
-            return true;
-        }
-        //Corresponding row didn't exist, no deletion occurred, indicate for HTTP response
-        return false;
-    }
-
-    public async Task<(int, EmployeeRole?)> CreateOrUpdateEmployeeRoleAsync(int organizationId, int nonCitizenId, RoleType role)
-    {
-        //CASE 1: organization, non-citizen, role each exist seperately. (Assumed to minimize reads, most frequent case)
-        bool createdEmployeeRole = false;
-        var employeeRole = await _db.EmployeeRoles.FirstOrDefaultAsync(r =>
-            r.OrganizationId == organizationId &&
-            r.NonCitizenId == nonCitizenId &&
-            r.Role == role);
-
-        // 1.A: the EmployeeRole tuple does not exist. Create it
-        if (employeeRole is null)
-        {
-            //Create new object
-            employeeRole = new EmployeeRole
-            {
-                NonCitizenId = nonCitizenId,
-                Role = role,
-                OrganizationId = organizationId
-            };
-
-            //Add it to change tracking
-            _db.EmployeeRoles.Add(employeeRole);
-
-            //Indicate Successfull(Created) case 1.A occurred
-            createdEmployeeRole = true;
+            return OrganizationServiceResult.OrganizationNotFound;
         }
 
-        // Whether 1.A(created) | 1.B(updated) - Future properties can be set here, before try-cactch block
+        Class? schoolClass = await _db.Classes.FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == classId);
 
-        try
+        if (schoolClass is null)
         {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException) when (createdEmployeeRole)
-        {
-            /* Case 2:  Either organization, non-citizen or role did not exist. Client error response.
-             * Potentially check wether organization or user failed to provide more detailed response */
-            return (-1, null);
+            return OrganizationServiceResult.ClassNotFound;
         }
 
-        //For successfull cases, distuinguish between creation & update
-        return createdEmployeeRole ? (1, employeeRole) : (0, null);
+        _db.Classes.Remove(schoolClass);
+        await _db.SaveChangesAsync();
+
+        return OrganizationServiceResult.Success;
     }
 }

@@ -9,8 +9,8 @@ public class CitizenSeeding : ISeeding
 
         User[] users = context.Set<User>().ToArray();
 
-        Class class1 = context.Set<Class>().First(class_ => class_.Name == "3.Y");
-        Class class2 = context.Set<Class>().First(class_ => class_.Name == "4.B");
+        Class class1 = context.Set<Class>().First(schoolClass => schoolClass.Name == "3.Y");
+        Class class2 = context.Set<Class>().First(schoolClass => schoolClass.Name == "4.B");
 
         Citizen[] citizens = [
             new()

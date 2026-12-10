@@ -28,15 +28,10 @@ public static class CitizenEndpoints
         return citizen != null ? TypedResults.Created("/citizens", citizen) : TypedResults.BadRequest();
     }
 
-    private static async Task<Results<Ok<GetCitizenResponseDTO>, NotFound, BadRequest>> UpdateCitizenAsync(int citizenId, CitizenService citizenService, [FromBody] UpdateCitizenRequestDTO? updateCitizen)
+    private static async Task<Results<Ok<GetCitizenResponseDTO>, NotFound, BadRequest>> UpdateCitizenAsync(int citizenId, CitizenService citizenService, [FromBody] UpdateCitizenRequestDTO updateCitizen)
     {
-        if (updateCitizen is null)
-        {
-            return TypedResults.BadRequest();
-        }
-
         var citizen = await citizenService.PatchCitizenAsync(citizenId, updateCitizen);
-        return citizen is null ? TypedResults.NotFound() : TypedResults.Ok(citizen);
+        return citizen is null ? TypedResults.NotFound() : TypedResults.Ok(citizen); // NotFound beskeder til forskellige cases
     }
 
     private static async Task<Results<NoContent, NotFound>> DeleteCitizenAsync(int citizenId, CitizenService citizenService)
