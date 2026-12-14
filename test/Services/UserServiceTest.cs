@@ -25,21 +25,19 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         string ogLastname = user.LastName;
         string ogUsername = user.Username;
 
-        // generate a different user with another name.
-        var otherUser = _userSeeder.Create(Seed);
-
-
+        string updatedFirstName = $"{ogFirstname} updated";
         var service = new UserService(db);
 
         user = await service.UpdateCurrentUserAsync(
             user.Id,
             new UpdateUserRequestDTO
             {
-                FirstName = otherUser.User.FirstName
+                FirstName = updatedFirstName
             });
 
         Assert.Equal(originalUserId, user!.Id);
-        Assert.Equal(otherUser.User.FirstName, user!.FirstName);
+        Assert.Equal(updatedFirstName, user!.FirstName);
+        Assert.NotEqual(ogFirstname, user.FirstName);
         Assert.Equal(ogLastname, user!.LastName);
         Assert.Equal(ogUsername, user!.Username);
 
@@ -81,28 +79,24 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         string ogLastname = user.LastName;
         string ogUsername = user.Username;
 
-        // generate different user with another seed
-        User faker = new Faker<NonCitizen>().UseSeed(Seed)
-                                    .RuleFor(u => u.FirstName, f => f.Name.FirstName())
-                                    .RuleFor(u => u.LastName, f => f.Name.LastName())
-                                    .RuleFor(u => u.Username, f => f.Internet.UserName());
-
-
+        string updatedFirstName = $"{ogFirstname} updated";
+        string updatedLastName = $"{ogLastname} updated";
+        string updatedUsername = $"{ogUsername}_updated";
         var service = new UserService(db);
 
         user = await service.UpdateCurrentUserAsync(
             user.Id,
             new UpdateUserRequestDTO
             {
-                FirstName = faker.FirstName,
-                LastName = faker.LastName,
-                Username = faker.Username,
+                FirstName = updatedFirstName,
+                LastName = updatedLastName,
+                Username = updatedUsername,
             });
 
         Assert.Equal(originalUserId, user!.Id);
-        Assert.Equal(faker.FirstName, user!.FirstName);
-        Assert.Equal(faker.LastName, user!.LastName);
-        Assert.Equal(faker.Username, user!.Username);
+        Assert.Equal(updatedFirstName, user!.FirstName);
+        Assert.Equal(updatedLastName, user!.LastName);
+        Assert.Equal(updatedUsername, user!.Username);
 
     }
 
@@ -114,6 +108,7 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
         var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
         var user1 = seededUsers[0].User;
         var user2 = seededUsers[1].User;
+        var originalUser2Username = user2.Username;
 
         Assert.NotNull(user1);
         Assert.NotNull(user2);
@@ -129,8 +124,9 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
                 Username = newUsername
             });
 
-        Assert.NotEqual(user1!.Id, user2!.Id);
-        Assert.NotEqual(user1!.Username, user2!.Username);
+        Assert.Equal(newUsername, user1!.Username);
+        Assert.NotEqual(user1.Id, user2!.Id);
+        Assert.Equal(originalUser2Username, user2.Username);
 
     }
 
@@ -386,7 +382,9 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
 
         Assert.Equal(2, result);
 
-
+        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, user1!.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(password, user1.Password));
+        Assert.True(BCrypt.Net.BCrypt.Verify(seededUsers[1].PlainPassword, user2!.Password));
         Assert.False(BCrypt.Net.BCrypt.Verify(newPassword, user2!.Password));
     }
 

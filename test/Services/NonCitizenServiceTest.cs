@@ -40,14 +40,16 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         //----- ARRANGE -----\\
         await using var db = CreateDbContext();
 
-        List<UserOptions> options = [new(Type: UserType.NonCitizen), new(Type: UserType.NonCitizen)];
-        var seededNonCitizens = await _userSeeder.SeedManyAsync(db, Seed, 2, options);
+        var seededNonCitizen = await _userSeeder.SeedAsync(
+            db,
+            Seed,
+            new UserOptions(Type: UserType.NonCitizen));
+        var nonCitizen = Assert.IsType<NonCitizen>(seededNonCitizen.User);
 
-        var nonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[0].User);
-        var differentNonCitizen = Assert.IsType<NonCitizen>(seededNonCitizens[1].User);
-
-        string newUsername = new Bogus.Faker().Internet.UserName();
-        string newEmail = new Bogus.Faker().Internet.Email();
+        string updatedFirstName = $"{nonCitizen.FirstName} updated";
+        string updatedLastName = $"{nonCitizen.LastName} updated";
+        string newUsername = $"{nonCitizen.Username}_updated";
+        string newEmail = nonCitizen.Email.Replace("@", "+updated@", StringComparison.Ordinal);
 
         var service = new NonCitizenService(db);
 
@@ -56,8 +58,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
             nonCitizen.Id,
             new PatchNonCitizenRequestDTO
             {
-                FirstName = differentNonCitizen.FirstName,
-                LastName = differentNonCitizen.LastName,
+                FirstName = updatedFirstName,
+                LastName = updatedLastName,
                 Username = newUsername,
                 Email = newEmail,
             });
@@ -66,8 +68,8 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Equal(HttpResponseType.Ok, fetchedNonCitizen.Item1);
         Assert.NotNull(fetchedNonCitizen.Item2);
         Assert.Equal(nonCitizen.Id, fetchedNonCitizen.Item2.NonCitizenId);
-        Assert.Equal(differentNonCitizen.FirstName, fetchedNonCitizen.Item2.FirstName);
-        Assert.Equal(differentNonCitizen.LastName, fetchedNonCitizen.Item2.LastName);
+        Assert.Equal(updatedFirstName, fetchedNonCitizen.Item2.FirstName);
+        Assert.Equal(updatedLastName, fetchedNonCitizen.Item2.LastName);
         Assert.Equal(newUsername, fetchedNonCitizen.Item2.Username);
         Assert.Equal(newEmail, fetchedNonCitizen.Item2.Email);
     }
@@ -130,6 +132,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
             });
 
         //----- ASSERT -----\\
+        Assert.Equal(HttpResponseType.Ok, fetchedNonCitizen.Item1);
         Assert.NotNull(fetchedNonCitizen.Item2);
         Assert.Equal(nonCitizenFaker.FirstName, fetchedNonCitizen!.Item2!.FirstName);
         Assert.Equal(nonCitizenFaker.LastName, fetchedNonCitizen!.Item2!.LastName);
@@ -240,7 +243,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var organization3 = organizations[2];
 
         List<EmployeeRoleOptions> employeeRoleOptions = [new(organization1.Id, nonCitizen.Id), new(organization2.Id, nonCitizen.Id)];
-        var employeeRoles = await _employeeRoleSeeder.SeedManyAsync(db, Seed, 3, employeeRoleOptions);
+        var employeeRoles = await _employeeRoleSeeder.SeedManyAsync(db, Seed, 2, employeeRoleOptions);
 
         // Faker employeeRole
         EmployeeRole employeeRoleFaker = new Faker<EmployeeRole>().UseSeed(Seed)
@@ -258,6 +261,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         });
 
         //----- ASSERT -----\\
+        Assert.Equal(NonCitizenServiceResult.Ok, fetchedEmployeeRoles.Item1);
         Assert.NotNull(fetchedEmployeeRoles.Item2);
         Assert.Equal(3, fetchedEmployeeRoles.Item2!.RoleOrganizationTuples.Count);
 
@@ -270,7 +274,7 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         {
             var roleString1 = employeeRole.Role.ToString();
             var orgString1 = employeeRole.OrganizationId.ToString();
-            var roleOrganizationString1 = roleString + "|" + orgString;
+            var roleOrganizationString1 = roleString1 + "|" + orgString1;
             Assert.Contains(roleOrganizationString1, fetchedEmployeeRoles.Item2.RoleOrganizationTuples);
         }
     }
@@ -388,6 +392,11 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Equal(NonCitizenServiceResult.Success, result);
         Assert.NotNull(guardianshipResponse);
         Assert.Equal(3, guardianshipResponse.Guardianships.Count);
+        Assert.Contains(
+            guardianshipResponse.Guardianships,
+            guardianship => guardianship.CitizenId == citizen3.User.Id
+                && guardianship.GuardianId == nonCitizen.Id
+                && guardianship.GuardianType == guardianshipFaker.GuardianType);
     }
 
     [Fact]

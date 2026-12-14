@@ -86,12 +86,13 @@ public class CitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         var newClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
         var citizen = Assert.IsType<Citizen>(seededCitizen.User);
 
-        // Generate new values for every field
-        UpdateCitizenRequestDTO request = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
-            .RuleFor(u => u.ClassId, newClass.Id)
-            .RuleFor(u => u.FirstName, f => f.Person.FirstName)
-            .RuleFor(u => u.LastName, f => f.Person.LastName)
-            .RuleFor(u => u.Username, f => f.Person.UserName);
+        UpdateCitizenRequestDTO request = new()
+        {
+            ClassId = newClass.Id,
+            FirstName = $"{citizen.FirstName} updated",
+            LastName = $"{citizen.LastName} updated",
+            Username = $"{citizen.Username}_updated"
+        };
 
         var service = new CitizenService(db);
 

@@ -406,9 +406,10 @@ public class OrganizationEndpointTest(GirafApiFactory factory, ITestOutputHelper
                 return (user, organization);
             });
 
-        // Offset the seed so the new name differs from the seeded one
-        OrganizationDTO requestBody = new Faker<OrganizationDTO>().UseSeed(Seed + 1)
-            .RuleFor(o => o.Name, f => f.Company.CompanyName());
+        OrganizationDTO requestBody = new()
+        {
+            Name = $"{seededOrganization.Name} updated"
+        };
 
         var client = CreateAuthenticatedClient(seededUser.User, [RoleType.SuperAdmin]);
         var response = await client.PatchAsJsonAsync($"/organizations/{seededOrganization.Id}", requestBody);
