@@ -13,6 +13,7 @@ This file lists the TODOs for future groups working on the Core application of G
 - TODO comments throughout the project should be reviewed and resolved or deleted. These mostly include minor corrections, optimizations, or if try/catch should potentially be used instead on database interactions.
 - Look further into the auth implemented (see `docs/docs.md`)
 - Look at the enums used in services and remove duplications. (Maybe factor common responese into its own enum so `NotFound`, `Success` etc. is not in multiple service enums.)
+- Align with FP, VTA, and AI on whether images can be send in a more effective way between applications, since Base64 isn't very effective.
 
 ## Minor TODO
 
