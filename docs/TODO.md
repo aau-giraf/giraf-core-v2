@@ -12,7 +12,7 @@ This file lists the TODOs for future groups working on the Core application of G
 - Input sanitization should be created and included wherever it may be relevant, as it currently does not exist and if it does it is very simple. (EF Core constraints such as `[Email]` is not very specific and only asserts a '@' and '.' are included.)
 - TODO comments throughout the project should be reviewed and resolved or deleted. These mostly include minor corrections, optimizations, or if try/catch should potentially be used instead on database interactions.
 - Look further into the auth implemented (see `docs/docs.md`)
-- Look at the enums used in services and remove duplications. (Maybe factor common responese into its own enum so `NotFound`, `Success` etc. is in multiple service enums.)
+- Look at the enums used in services and remove duplications. (Maybe factor common responese into its own enum so `NotFound`, `Success` etc. is not in multiple service enums.)
 
 ## Minor TODO
 
