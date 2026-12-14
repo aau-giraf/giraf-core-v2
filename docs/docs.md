@@ -22,4 +22,4 @@ To run these GitHub workflows deployments have been used to represent the `.env`
 
 ## Naming Conventions
 
-giraf-core-v2 also includes naming conventions, which can be found in `README.Naming.md`, these were included to try and keep naming somewhat consistent throughout the project, but are not included in the CI/CD checks. Should you choose to change the naming convention please use an LLM to check the entire repository to ensure consistency.
+giraf-core-v2 also includes naming conventions, which can be found in `README.Naming.md`, these were included to try and keep naming somewhat consistent throughout the project, but are not strictly followed everywhere and therefore not included in the CI/CD checks.

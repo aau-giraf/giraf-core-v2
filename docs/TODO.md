@@ -12,3 +12,7 @@ This file lists the TODOs for future groups working on the Core application of G
 - Input sanitization should be created and included wherever it may be relevant, as it currently does not exist and if it does it is very simple. (EF Core constraints such as `[Email]` is not very specific and only asserts a '@' and '.' are included.)
 - TODO comments throughout the project should be reviewed and resolved or deleted. These mostly include minor corrections, optimizations, or if try/catch should potentially be used instead on database interactions.
 - Look further into the auth implemented (see `docs/docs.md`)
+
+## Minor TODO
+
+- Review the naming conventions in `README.Naming.MD` and possibly simplify them if necessary. The repository currently does not strictly follow these rules, which makes them less useful. In case of change remember to update `docs.md` as well.
