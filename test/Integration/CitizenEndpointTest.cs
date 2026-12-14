@@ -120,13 +120,13 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task CreateCitizen_RequestIsInvalid_ReturnsUnauthorized()
+    public async Task CreateCitizen_ClassDoesNotExist_ReturnsNotFound()
     {
         var (seededUser, seededClass) = await factory.ArrangeAsync(async db =>
         {
             var organization = await _organizationSeeder.SeedAsync(db, Seed);
             var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
+            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Admin));
             var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
             return (user, schoolClass);
         });
@@ -136,16 +136,16 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             .RuleFor(u => u.LastName, f => f.Person.LastName)
             .RuleFor(u => u.ClassId, seededClass.Id + 1)
             .RuleFor(u => u.Username, f => f.Person.UserName)
-            .RuleFor(u => u.Password, f => f.Random.Word());
+            .RuleFor(u => u.Password, "ValidPassword123");
 
 
-        var client = factory.CreateClient();
+        var client = CreateAuthenticatedClient(seededUser.User, [RoleType.Admin]);
 
         var response = await client.PostAsJsonAsync("/citizens", requestBody);
 
         try
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
         finally
         {
@@ -184,11 +184,14 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         });
 
 
-        UpdateCitizenRequestDTO requestBody = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
-            .RuleFor(u => u.FirstName, f => isFirstNameChanged ? f.Person.FirstName : null)
-            .RuleFor(u => u.LastName, f => isLastNameChanged ? f.Person.LastName : null)
-            .RuleFor(u => u.ClassId, isClassChanged ? newClass.Id : null)
-            .RuleFor(u => u.Username, f => isUsernameChanged ? f.Person.UserName : null);
+        var original = (Citizen)citizen.User;
+        UpdateCitizenRequestDTO requestBody = new()
+        {
+            FirstName = isFirstNameChanged ? $"{original.FirstName} updated" : null,
+            LastName = isLastNameChanged ? $"{original.LastName} updated" : null,
+            ClassId = isClassChanged ? newClass.Id : null,
+            Username = isUsernameChanged ? $"{original.Username}_updated" : null
+        };
 
         var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Primary]);
 
@@ -199,7 +202,6 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
             var citizenJson = await response.Content.ReadFromJsonAsync<GetCitizenResponseDTO>();
             Assert.NotNull(citizenJson);
 
-            var original = (Citizen)citizen.User;
             Assert.Equal(isFirstNameChanged ? requestBody.FirstName : original.FirstName, citizenJson.FirstName);
             Assert.Equal(isLastNameChanged ? requestBody.LastName : original.LastName, citizenJson.LastName);
             Assert.Equal(isClassChanged ? requestBody.ClassId : original.ClassId, citizenJson.ClassId);
@@ -212,24 +214,18 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task UpdateCitizen_RequestIsNull_ReturnsUnauthorized()
+    public async Task UpdateCitizen_RequestIsNull_ReturnsBadRequest()
     {
-        var (seededUser, seededClass) = await factory.ArrangeAsync(async db =>
-        {
-            var organization = await _organizationSeeder.SeedAsync(db, Seed);
-            var user = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
-            await _employeeRoleSeeder.SeedAsync(db, Seed, new(organization.Id, user.User.Id, RoleType.Employee));
-            var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
-            return (user, schoolClass);
-        });
+        var seededUser = await factory.ArrangeAsync(async db =>
+            await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen)));
 
-        var client = factory.CreateClient();
+        var client = CreateAuthenticatedClient(seededUser.User, guardianTypes: [GuardianType.Primary]);
 
         var response = await client.PatchAsync($"/citizens/{seededUser.User.Id}", null);
 
         try
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
         finally
         {
@@ -255,7 +251,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         UpdateCitizenRequestDTO updateCitizen = new Faker<UpdateCitizenRequestDTO>().UseSeed(Seed)
             .RuleFor(u => u.FirstName, f => f.Person.FirstName)
             .RuleFor(u => u.LastName, f => f.Person.LastName)
-            .RuleFor(u => u.ClassId, citizen.User.Id)
+            .RuleFor(u => u.ClassId, newClass.Id)
             .RuleFor(u => u.Username, f => f.Person.UserName);
 
         var client = CreateAuthenticatedClient(employee.User, guardianTypes: [GuardianType.Entrusted]);
@@ -321,6 +317,8 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
         {
             var response = await client.DeleteAsync($"/citizens/{citizen.User.Id}");
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(await factory.ArrangeAsync(db =>
+                db.Citizens.AnyAsync(existingCitizen => existingCitizen.Id == citizen.User.Id)));
         }
         finally
         {

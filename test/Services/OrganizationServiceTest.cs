@@ -137,10 +137,10 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         var service = new OrganizationService(db);
 
-        var (result, list) = await service.GetAllClassesInOrganizationAsync(123);
+        var (result, list) = await service.GetAllClassesInOrganizationAsync(organization.Id);
 
         Assert.Empty(list);
-        Assert.Equal(OrganizationServiceResult.OrganizationNotFound, result);
+        Assert.Equal(OrganizationServiceResult.Success, result);
     }
 
     [Fact]

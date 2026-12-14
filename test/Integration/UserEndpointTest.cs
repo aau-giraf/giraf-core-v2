@@ -131,6 +131,14 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         try
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+            var storedPasswordHash = await factory.ArrangeAsync(db =>
+                db.Users
+                    .Where(user => user.Id == seededUser.User.Id)
+                    .Select(user => user.Password)
+                    .SingleAsync());
+            Assert.True(BCrypt.Net.BCrypt.Verify(requestBody.NewPassword, storedPasswordHash));
+            Assert.False(BCrypt.Net.BCrypt.Verify(seededUser.PlainPassword, storedPasswordHash));
         }
         finally
         {
@@ -186,6 +194,8 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
         try
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(await factory.ArrangeAsync(db =>
+                db.Users.AnyAsync(existingUser => existingUser.Id == user.Id)));
         }
         finally
         {
@@ -270,6 +280,16 @@ public class UserEndpointTest(GirafApiFactory factory, ITestOutputHelper output)
             Assert.Equal(seededUser.User.FirstName, user.FirstName);
             Assert.Equal(seededUser.User.LastName, user.LastName);
             Assert.Equal(seededUser.User.Username, user.Username);
+
+            // check jwt cookie and its security attributes.
+            var jwtCookie = Assert.Single(
+                response.Headers.GetValues("Set-Cookie"),
+                cookie => cookie.StartsWith("jwt=", StringComparison.Ordinal));
+            var normalizedCookie = jwtCookie.ToLowerInvariant();
+            Assert.Contains("; httponly", normalizedCookie);
+            Assert.Contains("; secure", normalizedCookie);
+            Assert.Contains("samesite=lax", normalizedCookie);
+            Assert.Contains("path=/", normalizedCookie);
         }
         finally
         {
