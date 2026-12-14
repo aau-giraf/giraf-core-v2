@@ -2,7 +2,7 @@
 
 ## Authentication & Authorization
 
-Currently, this project uses the built in ASP.NET functionality for providing JWTs and auth. This is based on the already existing auth (at this project's creation) from FP and VTA. This however is not very secure and other solutions should potentially be explored and implemented, however this could lead to major changes on all apps and should therefore be discussed with the GIRAF project owner (nbhansen as of writing this). Should this not be an option, the current implementation uses symmetric keys, which is bad practice, and should instead be changed to an asymmetric solution. Additionally, how authentication happens between services (ex: communication between FP Backend and Core or FP Backend and AI).
+Currently, this project uses the built in ASP.NET functionality for providing JWTs and auth. This is based on the already existing auth (at this project's creation) from FP and VTA. This however is not very secure and other solutions should potentially be explored and implemented, however this could lead to major changes on all apps and should therefore be discussed with the GIRAF project owner (nbhansen as of writing this). Should this not be an option, the current implementation uses symmetric keys, which is bad practice, and should instead be changed to an asymmetric solution. Additionally, how authentication happens between services (ex: communication between FP Backend and Core or FP Backend and AI) should be looked into.
 For inspiration on other auth options see sections "Use standards" and "Standards" in the Microsoft documentation: [Inspiration for other auth methods](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
 
 ## API
