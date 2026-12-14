@@ -21,11 +21,11 @@ public static class CitizenEndpoints
         return citizen != null ? TypedResults.Ok(citizen) : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Created<GetCitizenResponseDTO>, BadRequest>> CreateCitizenAsync(CitizenService citizenService, [FromBody] CreateCitizenRequestDTO createCitizen)
+    private static async Task<Results<Created<GetCitizenResponseDTO>, NotFound<string>>> CreateCitizenAsync(CitizenService citizenService, [FromBody] CreateCitizenRequestDTO createCitizen)
     {
         var citizen = await citizenService.CreateCitizenAsync(createCitizen);
 
-        return citizen != null ? TypedResults.Created("/citizens", citizen) : TypedResults.BadRequest();
+        return citizen != null ? TypedResults.Created("/citizens", citizen) : TypedResults.NotFound($"Class ID: {createCitizen.ClassId} could not be found!");
     }
 
     private static async Task<Results<Ok<GetCitizenResponseDTO>, NotFound, BadRequest>> UpdateCitizenAsync(int citizenId, CitizenService citizenService, [FromBody] UpdateCitizenRequestDTO updateCitizen)

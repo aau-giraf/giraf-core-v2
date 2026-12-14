@@ -120,7 +120,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
     }
 
     [Fact]
-    public async Task CreateCitizen_ClassDoesNotExist_ReturnsBadRequest()
+    public async Task CreateCitizen_ClassDoesNotExist_ReturnsNotFound()
     {
         var (seededUser, seededClass) = await factory.ArrangeAsync(async db =>
         {
@@ -145,7 +145,7 @@ public class CitizenEndpointTest(GirafApiFactory factory, ITestOutputHelper outp
 
         try
         {
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
         finally
         {
