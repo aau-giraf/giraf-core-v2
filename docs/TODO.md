@@ -6,7 +6,7 @@ This file lists the TODOs for future groups working on the Core application of G
 
 - Create better error messages / feedback for requesters as many services and endpoints simply throw a HTTP status code and no explanation.
 - Create further integration tests for the endpoints, but especially `NonCitizen` and `Image` endpoints as they currently have none.
-- Update tests, where relevant, to use a mock database or something similar, which can represent the relations of the actual database. The current in-memory database cannot do this, and therefore does not ensure propper testing.
+- Update tests, where relevant, to use a mock database or something similar, which can represent the relations of the actual database. The current in-memory database cannot do this, and therefore does not ensure proper testing.
 - The `DeleteImageAsync` endpoint and related service needs to be finalized with logic allowing Citizens or their guardians to delete their personal images. Teachers should be able to delete images related to their classes, and admins need to be able to delete images related to their organization. Furthermore, a decision with Foodplanner should be made as to who can delete Foodplanner images (currently only Superadmin).
 - There should be an image endpoint and service which accepts a list of ticket ids and returns those to the requester. This should of course also include relevant checks as to not show images to unpermitted requesters.
 - Input sanitization should be created and included wherever it may be relevant, as it currently does not exist and if it does it is very simple. (EF Core constraints such as `[Email]` is not very specific and only asserts a '@' and '.' are included.)
