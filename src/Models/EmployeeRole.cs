@@ -8,10 +8,14 @@ public class EmployeeRole
     public int Id { get; init; }
 
     public int NonCitizenId { get; init; }
+
+    [DeleteBehavior(DeleteBehavior.Cascade)]
     public NonCitizen? NonCitizen { get; init; }
 
     //A role is in relation to an organization
     public required int OrganizationId { get; init; }
+
+    [DeleteBehavior(DeleteBehavior.Cascade)]
     public Organization? Organization { get; init; }
 
     //The role
