@@ -23,3 +23,30 @@ To run these GitHub workflows deployments have been used to represent the `.env`
 ## Naming Conventions
 
 giraf-core-v2 also includes naming conventions, which can be found in `README.Naming.md`, these were included to try and keep naming somewhat consistent throughout the project, but are not strictly followed everywhere and therefore not included in the CI/CD checks.
+
+## Legacy Endpoints
+
+**What is Legacy Endpoints?**
+
+Legacy endpoints is a way to connect the apps to core so that the rewriting work is minimal for the apps.
+
+**Why does Foodplanner and VTA not just go straight to Core?** 
+
+This is because it will be a lot of rewriting for the apps to switch to core, as they have to rewrite all the necessary endpoints at the same time to switch. By making Legacy endpoints it will be a tiny amount the apps have to rewrite to use core, and then they can one by one whenever they have time, switch from Legacy endpoints to Core endpoints.  
+
+**Is Legacy endpoints permanent?**
+
+No. They should only be used until the apps can switch to core.  
+
+**Does Legacy endpoints work right now?**
+
+Some does, but many are still needed for the apps to switch to them.
+
+**Why does VTA have no Legacy endpoints?**
+
+VTA has no legacy endpoints, given that they started a full rewrite of their backend, so we couldn’t add to it.  
+
+**What should happen to Legacy endpoints?**
+
+Currently the Legacy endpoints does not take auth into account, given that they call the core service. They should call the core endpoints instead. This was found out late in the project and is why it’s not done.  
+
