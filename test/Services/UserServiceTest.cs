@@ -1,3 +1,5 @@
+using System.Text;
+
 using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace giraf_core_v2.Tests.Services;
@@ -484,4 +486,226 @@ public class UserServiceTest(ITestOutputHelper output) : TestBase(output)
             validationResult.Exception?.ToString());
     }
 
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    [Theory]
+    [InlineData("Søren", "Kierkegård", "søren_kierkegård")]
+    [InlineData("ÆØÅ", "æøå", "æøå_brugernavn")]
+    [InlineData("Giraf 🦒", "Familie 👨‍👩‍👧‍👦", "giraf🦒")]
+    [InlineData("Åse 👍🏽", "Ørsted ✨", "åse👍🏽ørsted")]
+    public async Task UpdateCurrentUser_FieldsContainDanishLettersAndEmoji_StoresFieldsUnchanged(string firstName, string lastName, string username)
+    {
+        await using var db = CreateDbContext();
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        var service = new UserService(db);
+
+        var updated = await service.UpdateCurrentUserAsync(
+            seededUser.User.Id,
+            new UpdateUserRequestDTO
+            {
+                FirstName = firstName,
+                LastName = lastName,
+                Username = username,
+            });
+
+        Assert.NotNull(updated);
+
+        // Read the user again, so the assertions check what was saved and not only the tracked entity.
+        db.ChangeTracker.Clear();
+        var saved = await db.Users.SingleAsync(u => u.Id == seededUser.User.Id);
+
+        Assert.Equal(firstName, saved.FirstName);
+        Assert.Equal(lastName, saved.LastName);
+        Assert.Equal(username, saved.Username);
+    }
+
+    [Fact]
+    public async Task UpdateCurrentUser_UsernameWithDanishLettersAndEmojiIsTaken_KeepsOriginalUsername()
+    {
+        await using var db = CreateDbContext();
+
+        var seededUsers = await _userSeeder.SeedManyAsync(db, Seed, 2);
+        var user = seededUsers[0].User;
+        var otherUser = seededUsers[1].User;
+        string originalUsername = user.Username;
+
+        otherUser.Username = "bjørn🐻";
+        await db.SaveChangesAsync();
+
+        var service = new UserService(db);
+
+        var updated = await service.UpdateCurrentUserAsync(
+            user.Id,
+            new UpdateUserRequestDTO { Username = "bjørn🐻" });
+
+        Assert.NotNull(updated);
+        Assert.Equal(originalUsername, updated.Username);
+    }
+
+    [Theory]
+    [InlineData("rødgrødmedfløde", "🦒🦒🦒🦒🦒🦒")]
+    [InlineData("ÆØÅæøå123", "hemmeligt👨‍👩‍👧‍👦")]
+    [InlineData("🔒🔑🔒🔑", "blåbærgrød!")]
+    public async Task UpdateUserPassword_PasswordsContainDanishLettersAndEmoji_UpdatesPassword(string oldPassword, string newPassword)
+    {
+        await using var db = CreateDbContext();
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed, new(Password: oldPassword));
+        var service = new UserService(db);
+
+        int result = await service.UpdateUserPasswordAsync(
+            seededUser.User.Id,
+            new UpdatePasswordRequestDTO
+            {
+                OldPassword = oldPassword,
+                NewPassword = newPassword
+            });
+
+        Assert.Equal(2, result);
+        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, seededUser.User.Password));
+        Assert.False(BCrypt.Net.BCrypt.Verify(oldPassword, seededUser.User.Password));
+    }
+
+    [Theory]
+    [InlineData("søren", "kødpålæg123")]
+    [InlineData("åse_ørsted", "ÆØÅæøå!#")]
+    [InlineData("giraf🦒", "🦒🦒🦒🦒🦒🦒")]
+    [InlineData("familie👨‍👩‍👧‍👦", "hemmeligt👨‍👩‍👧‍👦")]
+    public async Task Login_CredentialsContainDanishLettersAndEmoji_ReturnsLoginResponse(string username, string password)
+    {
+        await using var db = CreateDbContext();
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed, new(Password: password));
+        seededUser.User.Username = username;
+        await db.SaveChangesAsync();
+
+        var service = new UserService(db);
+
+        LoginResponseDTO? result = await service.LoginAsync(
+            new LoginRequestDTO
+            {
+                Username = username,
+                Password = password
+            });
+
+        Assert.NotNull(result);
+        Assert.Equal(username, result.Username);
+    }
+
+    // Login lowercases the typed username, and "Æ", "Ø" and "Å" lowercase to "æ", "ø" and "å".
+    [Theory]
+    [InlineData("søren", "SØREN")]
+    [InlineData("åse", "ÅSE")]
+    [InlineData("æble", "ÆBLE")]
+    [InlineData("bjørn🐻", "BJØRN🐻")]
+    public async Task Login_UsernameIsTypedWithUppercaseDanishLetters_ReturnsLoginResponse(string storedUsername, string typedUsername)
+    {
+        await using var db = CreateDbContext();
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        seededUser.User.Username = storedUsername;
+        await db.SaveChangesAsync();
+
+        var service = new UserService(db);
+
+        LoginResponseDTO? result = await service.LoginAsync(
+            new LoginRequestDTO
+            {
+                Username = typedUsername,
+                Password = seededUser.PlainPassword
+            });
+
+        Assert.NotNull(result);
+        Assert.Equal(storedUsername, result.Username);
+    }
+
+    // Documents current behaviour: usernames are compared without Unicode normalization.
+    // "å" can be written as one character (U+00E5) or as "a" followed by a combining ring (U+0061 U+030A).
+    // Both look the same, but the second form does not match a username saved in the first form.
+    // If login starts normalizing usernames (string.Normalize), change this test to expect a login response.
+    [Fact]
+    public async Task Login_UsernameIsTypedWithDecomposedDanishLetter_ReturnsNull()
+    {
+        await using var db = CreateDbContext();
+
+        const string composedUsername = "åse"; // "åse"
+        const string decomposedUsername = "åse"; // "åse", written as "a" + combining ring above
+        Assert.Equal(composedUsername, decomposedUsername.Normalize(NormalizationForm.FormC));
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        seededUser.User.Username = composedUsername;
+        await db.SaveChangesAsync();
+
+        var service = new UserService(db);
+
+        LoginResponseDTO? result = await service.LoginAsync(
+            new LoginRequestDTO
+            {
+                Username = decomposedUsername,
+                Password = seededUser.PlainPassword
+            });
+
+        Assert.Null(result);
+    }
+
+    // Documents a limitation of BCrypt: only the first 72 bytes of the UTF-8 encoded password are used.
+    // An ASCII letter is 1 byte, but "æ", "ø" and "å" are 2 bytes and most emoji are 4 bytes.
+    // So 36 Danish letters or 18 emoji fill all 72 bytes, and anything typed after them is ignored.
+    // The password DTOs allow up to 255 UTF-16 characters, which can be far more than 72 bytes.
+    [Theory]
+    [InlineData("ø", 36)]
+    [InlineData("🦒", 18)]
+    public async Task Login_PasswordDiffersOnlyAfterFirst72Bytes_ReturnsLoginResponse(string character, int count)
+    {
+        await using var db = CreateDbContext();
+
+        string sharedPrefix = string.Concat(Enumerable.Repeat(character, count));
+        Assert.Equal(72, Encoding.UTF8.GetByteCount(sharedPrefix));
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed, new(Password: sharedPrefix + "rigtig"));
+        var service = new UserService(db);
+
+        LoginResponseDTO? result = await service.LoginAsync(
+            new LoginRequestDTO
+            {
+                Username = seededUser.User.Username,
+                Password = sharedPrefix + "forkert"
+            });
+
+        Assert.NotNull(result);
+    }
+
+    [Theory]
+    [InlineData("Åse Ærø Østergård")]
+    [InlineData("Giraf 🦒")]
+    [InlineData("👨‍👩‍👧‍👦")]
+    public async Task Login_FirstNameContainsDanishLettersAndEmoji_JwtNameClaimMatchesFirstName(string firstName)
+    {
+        await using var db = CreateDbContext();
+
+        var seededUser = await _userSeeder.SeedAsync(db, Seed);
+        seededUser.User.FirstName = firstName;
+        await db.SaveChangesAsync();
+
+        var service = new UserService(db);
+
+        LoginResponseDTO? result = await service.LoginAsync(
+            new LoginRequestDTO
+            {
+                Username = seededUser.User.Username,
+                Password = seededUser.PlainPassword
+            });
+
+        Assert.NotNull(result);
+        Assert.Equal(firstName, result.FirstName);
+
+        var tokenHandler = new JsonWebTokenHandler();
+
+        var validationResult = await tokenHandler.ValidateTokenAsync(result.Jwt, TokenParameters.Get());
+        Assert.True(validationResult.IsValid, validationResult.Exception?.ToString());
+
+        var token = tokenHandler.ReadJsonWebToken(result.Jwt);
+        Assert.Equal(firstName, token.GetPayloadValue<string>(JwtRegisteredClaimNames.Name));
+    }
 }

@@ -504,4 +504,116 @@ public class NonCitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.Null(guardianshipResponse);
         Assert.Equal(NonCitizenServiceResult.GuardianshipAlreadyExists, result);
     }
+
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    [Theory]
+    [InlineData("Søren", "Kierkegård", "søren@æblehaven.dk", "søren_kierkegård")]
+    [InlineData("Åse 🦒", "Ørsted ✨", "åse@ørsted.dk", "åse🦒")]
+    [InlineData("ÆØÅ", "Familie 👨‍👩‍👧‍👦", "ÆØÅ@BLÅBÆR.DK", "æøå👨‍👩‍👧‍👦")]
+    public async Task PostNonCitizen_FieldsContainDanishLettersAndEmoji_CreatesNonCitizen(string firstName, string lastName, string email, string username)
+    {
+        //----- ARRANGE -----\\
+        await using var db = CreateDbContext();
+
+        const string password = "blåbærgrød🍓";
+
+        var service = new NonCitizenService(db);
+
+        //----- ACT -----\\
+        var (result, created) = await service.PostNonCitizenAsync(new PostNonCitizenRequestDTO
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Email = email,
+            Username = username,
+            Password = password,
+        });
+
+        //----- ASSERT -----\\
+        Assert.Equal(HttpResponseType.Ok, result);
+        Assert.NotNull(created);
+        Assert.Equal(firstName, created.FirstName);
+        Assert.Equal(lastName, created.LastName);
+        Assert.Equal(email, created.Email);
+        Assert.Equal(username, created.Username);
+
+        var saved = await db.NonCitizens.SingleAsync(nc => nc.Id == created.NonCitizenId);
+        Assert.Equal(firstName, saved.FirstName);
+        Assert.Equal(lastName, saved.LastName);
+        Assert.Equal(email, saved.Email);
+        Assert.Equal(username, saved.Username);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, saved.Password));
+    }
+
+    [Fact]
+    public async Task PostNonCitizen_EmailWithDanishLettersIsNotUnique_ReturnsConflict()
+    {
+        //----- ARRANGE -----\\
+        await using var db = CreateDbContext();
+
+        const string email = "åse@ørsted.dk";
+
+        var seededNonCitizen = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
+        var existingNonCitizen = Assert.IsType<NonCitizen>(seededNonCitizen.User);
+        existingNonCitizen.Email = email;
+        await db.SaveChangesAsync();
+
+        var service = new NonCitizenService(db);
+
+        //----- ACT -----\\
+        var (result, created) = await service.PostNonCitizenAsync(new PostNonCitizenRequestDTO
+        {
+            FirstName = "Åse",
+            LastName = "Ørsted",
+            Email = email,
+            Username = "åse_ørsted",
+            Password = "blåbærgrød🍓",
+        });
+
+        //----- ASSERT -----\\
+        Assert.Equal(HttpResponseType.Conflict, result);
+        Assert.Null(created);
+        Assert.Equal(1, await db.NonCitizens.CountAsync());
+    }
+
+    [Theory]
+    [InlineData("Søren", "Kierkegård", "søren@æblehaven.dk", "søren_kierkegård")]
+    [InlineData("Åse 🦒", "Ørsted ✨", "åse@ørsted.dk", "åse🦒")]
+    [InlineData("ÆØÅ", "Familie 👨‍👩‍👧‍👦", "ÆØÅ@BLÅBÆR.DK", "æøå👨‍👩‍👧‍👦")]
+    public async Task PatchNonCitizen_FieldsContainDanishLettersAndEmoji_UpdatesNonCitizen(string firstName, string lastName, string email, string username)
+    {
+        //----- ARRANGE -----\\
+        await using var db = CreateDbContext();
+
+        var seededNonCitizen = await _userSeeder.SeedAsync(db, Seed, new(Type: UserType.NonCitizen));
+        var nonCitizen = Assert.IsType<NonCitizen>(seededNonCitizen.User);
+
+        var service = new NonCitizenService(db);
+
+        //----- ACT -----\\
+        var (result, updated) = await service.PatchNonCitizenAsync(nonCitizen.Id, new PatchNonCitizenRequestDTO
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Email = email,
+            Username = username,
+        });
+
+        //----- ASSERT -----\\
+        Assert.Equal(HttpResponseType.Ok, result);
+        Assert.NotNull(updated);
+        Assert.Equal(firstName, updated.FirstName);
+        Assert.Equal(lastName, updated.LastName);
+        Assert.Equal(email, updated.Email);
+        Assert.Equal(username, updated.Username);
+
+        // Read the non-citizen again, so the assertions check what was saved and not only the tracked entity.
+        db.ChangeTracker.Clear();
+        var saved = await db.NonCitizens.SingleAsync(nc => nc.Id == nonCitizen.Id);
+        Assert.Equal(firstName, saved.FirstName);
+        Assert.Equal(lastName, saved.LastName);
+        Assert.Equal(email, saved.Email);
+        Assert.Equal(username, saved.Username);
+    }
 }

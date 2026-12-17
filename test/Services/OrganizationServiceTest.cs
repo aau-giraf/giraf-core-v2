@@ -348,4 +348,73 @@ public class OrganizationServiceTest(ITestOutputHelper output) : TestBase(output
 
         Assert.Equal(OrganizationServiceResult.ClassNotFound, result);
     }
+
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    // Pairs of (name sent, name expected after saving). Names are lowercased, and emoji are kept as they are.
+    public static TheoryData<string, string> UppercaseDanishAndEmojiNames => new()
+    {
+        { "ÆBLEHAVEN BØRNEHAVE", "æblehaven børnehave" },
+        { "Århus Skole", "århus skole" },
+        { "Søndre Skole 🦒", "søndre skole 🦒" },
+        { "ØSTERBRO 👨‍👩‍👧‍👦", "østerbro 👨‍👩‍👧‍👦" },
+    };
+
+    [Theory]
+    [MemberData(nameof(UppercaseDanishAndEmojiNames))]
+    public async Task CreateOrganizationAsync_WhenNameHasUppercaseDanishLettersAndEmoji_StoresLowercaseName(string name, string expectedName)
+    {
+        await using var db = CreateDbContext();
+
+        var service = new OrganizationService(db);
+
+        var (result, dto) = await service.CreateOrganizationAsync(new OrganizationDTO { Name = name });
+
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.NotNull(dto);
+        Assert.Equal(expectedName, dto.Name);
+
+        var saved = await db.Organizations.SingleAsync(o => o.Id == dto.OrganizationId);
+        Assert.Equal(expectedName, saved.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(UppercaseDanishAndEmojiNames))]
+    public async Task UpdateOrganizationAsync_WhenNameHasUppercaseDanishLettersAndEmoji_StoresLowercaseName(string name, string expectedName)
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        var (result, dto) = await service.UpdateOrganizationAsync(new OrganizationDTO { Name = name }, organization.Id);
+
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.NotNull(dto);
+        Assert.Equal(expectedName, dto.Name);
+
+        var saved = await db.Organizations.SingleAsync(o => o.Id == organization.Id);
+        Assert.Equal(expectedName, saved.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(UppercaseDanishAndEmojiNames))]
+    public async Task CreateClassInOrganizationAsync_WhenNameHasUppercaseDanishLettersAndEmoji_StoresLowercaseName(string name, string expectedName)
+    {
+        await using var db = CreateDbContext();
+
+        Organization organization = await _orgSeeder.SeedAsync(db, Seed);
+
+        var service = new OrganizationService(db);
+
+        var (result, dto) = await service.CreateClassInOrganizationAsync(new CreateClassRequestDTO { Name = name }, organization.Id);
+
+        Assert.Equal(OrganizationServiceResult.Success, result);
+        Assert.NotNull(dto);
+        Assert.Equal(expectedName, dto.Name);
+
+        var saved = await db.Classes.SingleAsync(c => c.Id == dto.ClassId);
+        Assert.Equal(expectedName, saved.Name);
+    }
 }

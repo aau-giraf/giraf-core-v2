@@ -77,4 +77,44 @@ public class PostImageRequestDTOTest(ITestOutputHelper output) : TestBase(output
             Assert.Contains(results, r => r.MemberNames.Contains(nameof(PostImageRequestDTO.FileName)));
         });
     }
+
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    [Theory]
+    [InlineData("rødgrød.png")]
+    [InlineData("æble🍎.jpg")]
+    [InlineData("🦒.webp")]
+    [InlineData("ÅSE ØRSTED.JPEG")]
+    public void Validate_FileNameContainsDanishLettersAndEmoji_Passes(string fileName)
+    {
+        var imageRequest = new PostImageRequestDTO
+        {
+            TitleDa = "Rødgrød med fløde 🍓",
+            TitleEn = "Red berry pudding with cream 🍓",
+            FileData = [1, 2, 3],
+            FileName = fileName,
+            OrganizationId = 1,
+            OriginApp = OriginApp.Foodplanner,
+        };
+        Assert.Empty(imageRequest.Validate(new ValidationContext(imageRequest)));
+    }
+
+    [Theory]
+    [InlineData("billede.png🦒")]
+    [InlineData("billede.jpgæ")]
+    [InlineData("billede.pøng")]
+    [InlineData("billede.🦒")]
+    public void Validate_FileExtensionContainsDanishLettersOrEmoji_Fails(string fileName)
+    {
+        var imageRequest = new PostImageRequestDTO
+        {
+            TitleDa = "Billede",
+            FileData = [1, 2, 3],
+            FileName = fileName,
+            OrganizationId = 1,
+            OriginApp = OriginApp.Foodplanner,
+        };
+        var result = Assert.Single(imageRequest.Validate(new ValidationContext(imageRequest)));
+        Assert.Contains(nameof(PostImageRequestDTO.FileName), result.MemberNames);
+    }
 }

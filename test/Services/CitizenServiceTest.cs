@@ -219,4 +219,75 @@ public class CitizenServiceTest(ITestOutputHelper output) : TestBase(output)
         Assert.NotEqual(request.Password, saved.Password);
         Assert.True(BCrypt.Net.BCrypt.Verify(request.Password, saved.Password));
     }
+
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    [Theory]
+    [InlineData("Søren", "Kierkegård", "søren_kierkegård", "rødgrødmedfløde")]
+    [InlineData("Åse 🦒", "Ørsted ✨", "åse🦒", "🦒🦒🦒🦒")]
+    [InlineData("ÆØÅ", "Familie 👨‍👩‍👧‍👦", "æøå👨‍👩‍👧‍👦", "blåbær👍🏽")]
+    public async Task CreateCitizen_FieldsContainDanishLettersAndEmoji_StoresFieldsUnchanged(string firstName, string lastName, string username, string password)
+    {
+        await using var db = CreateDbContext();
+
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+
+        var service = new CitizenService(db);
+
+        var created = await service.CreateCitizenAsync(new CreateCitizenRequestDTO
+        {
+            ClassId = schoolClass.Id,
+            FirstName = firstName,
+            LastName = lastName,
+            Username = username,
+            Password = password,
+        });
+
+        Assert.NotNull(created);
+        Assert.Equal(firstName, created.FirstName);
+        Assert.Equal(lastName, created.LastName);
+        Assert.Equal(username, created.Username);
+
+        var saved = await db.Citizens.SingleAsync(c => c.Id == created.UserId);
+        Assert.Equal(firstName, saved.FirstName);
+        Assert.Equal(lastName, saved.LastName);
+        Assert.Equal(username, saved.Username);
+        Assert.True(BCrypt.Net.BCrypt.Verify(password, saved.Password));
+    }
+
+    [Theory]
+    [InlineData("Søren", "Kierkegård", "søren_kierkegård")]
+    [InlineData("Åse 🦒", "Ørsted ✨", "åse🦒")]
+    [InlineData("ÆØÅ", "Familie 👨‍👩‍👧‍👦", "æøå👨‍👩‍👧‍👦")]
+    public async Task PatchCitizen_FieldsContainDanishLettersAndEmoji_UpdatesFields(string firstName, string lastName, string username)
+    {
+        await using var db = CreateDbContext();
+
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var schoolClass = await _classSeeder.SeedAsync(db, Seed, new(OrganizationId: organization.Id));
+        var seededCitizen = await _userSeeder.SeedAsync(db, Seed, new(ClassId: schoolClass.Id));
+        var citizen = Assert.IsType<Citizen>(seededCitizen.User);
+
+        var service = new CitizenService(db);
+
+        var updated = await service.PatchCitizenAsync(citizen.Id, new UpdateCitizenRequestDTO
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Username = username,
+        });
+
+        Assert.NotNull(updated);
+        Assert.Equal(firstName, updated.FirstName);
+        Assert.Equal(lastName, updated.LastName);
+        Assert.Equal(username, updated.Username);
+
+        // Read the citizen again, so the assertions check what was saved and not only the tracked entity.
+        db.ChangeTracker.Clear();
+        var saved = await db.Citizens.SingleAsync(c => c.Id == citizen.Id);
+        Assert.Equal(firstName, saved.FirstName);
+        Assert.Equal(lastName, saved.LastName);
+        Assert.Equal(username, saved.Username);
+    }
 }

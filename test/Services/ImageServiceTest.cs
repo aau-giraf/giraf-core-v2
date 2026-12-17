@@ -1175,4 +1175,44 @@ public class ImageServiceTest(ITestOutputHelper output) : TestBase(output)
             }
         }
     }
+
+    // ---------- Danish letters (æøå) and emoji ---------- \\
+
+    [Fact]
+    public async Task CreateImages_TitlesAndFileNameContainDanishLettersAndEmoji_StoresTitlesAndAsciiFileName()
+    {
+        await using var db = CreateDbContext();
+        var organization = await _organizationSeeder.SeedAsync(db, Seed);
+        var request = _imageSeeder.CreateRequestBody(Seed, new(OrganizationId: organization.Id, ClassId: null, CitizenId: null));
+        request.TitleDa = "Rødgrød med fløde 🍓";
+        request.TitleEn = "Red berry pudding with cream 🍓";
+        request.FileName = "rødgrød med fløde 🍓.png";
+        var service = new ImageService(db);
+        var created = await service.CreateImageAsync(request);
+        string? createdPath = null;
+
+        try
+        {
+            Assert.NotNull(created);
+            Assert.Equal(request.TitleDa, created.TitleDa);
+            Assert.Equal(request.TitleEn, created.TitleEn);
+
+            var stored = await db.Images.SingleAsync(i => i.Id == created.ImageId);
+            createdPath = stored.Path;
+            Assert.Equal(request.TitleDa, stored.TitleDa);
+            Assert.Equal(request.TitleEn, stored.TitleEn);
+
+            // The file is saved under a new GUID, so only the extension is taken from the uploaded file name.
+            Assert.Equal(".png", Path.GetExtension(stored.Path));
+            Assert.True(Path.GetFileName(stored.Path).All(char.IsAscii));
+            Assert.True(File.Exists(stored.Path));
+        }
+        finally
+        {
+            if (createdPath is not null && File.Exists(createdPath))
+            {
+                File.Delete(createdPath);
+            }
+        }
+    }
 }
